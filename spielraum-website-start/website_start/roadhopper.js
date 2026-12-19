@@ -292,9 +292,8 @@
 
     const playerLane = laneAt(playerDepth);
     if (playerLane.type === "water") {
-      if (!logAt(playerX, playerLane)) { finish(); return; }
       playerX += playerLane.direction * playerLane.speed * delta;
-      if (playerX < -0.35 || playerX > COLS - 0.65) { finish(); return; }
+      if (playerX < -0.35 || playerX > COLS - 0.65 || !logAt(playerX, playerLane)) { finish(); return; }
     }
     if (!checkPlayerLane()) return;
   }
