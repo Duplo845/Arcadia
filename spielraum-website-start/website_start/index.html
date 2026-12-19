@@ -7,6 +7,7 @@
   <title>Arcadia</title>
   <link rel="stylesheet" href="style.css">
   <script src="script.js" defer></script>
+  <script src="roadhopper.js" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -32,7 +33,7 @@
           <p class="eyebrow" data-i18n="collectionLabel">DIE SAMMLUNG</p>
           <h2 data-i18n="libraryTitle">Bibliothek</h2>
         </div>
-        <span class="game-count" id="gameCount">3 Einträge</span>
+        <span class="game-count" id="gameCount">4 Einträge</span>
       </div>
 
       <div class="toolbar">
@@ -77,6 +78,16 @@
             <button class="text-button" type="button" data-coming="pong"><span data-i18n="openGame">Spiel öffnen</span> <span aria-hidden="true">↗</span></button>
           </div>
         </article>
+
+        <article class="game-card" data-category="arcade" data-name-de="Road Hopper" data-name-en="Road Hopper">
+          <div class="game-art art-road"><span class="art-symbol">↟</span><span class="art-caption">04</span></div>
+          <div class="card-content">
+            <div class="card-topline"><span class="tag" data-i18n="tagClassic">Klassiker</span><span class="card-number">04</span></div>
+            <h3>Road Hopper</h3>
+            <p data-i18n="roadDescription">Überquere Straßen und Flüsse, weiche dem Verkehr aus und komm so weit wie möglich.</p>
+            <button class="text-button" type="button" data-open-road><span data-i18n="playRoad">Spielen</span> <span aria-hidden="true">↗</span></button>
+          </div>
+        </article>
       </div>
       <p class="empty-state" id="emptyState" hidden data-i18n="emptyState">Keine passenden Einträge gefunden.</p>
     </section>
@@ -103,6 +114,35 @@
           <div><button type="button" data-dir="left" aria-label="Nach links">←</button><button type="button" data-dir="down" aria-label="Nach unten">↓</button><button type="button" data-dir="right" aria-label="Nach rechts">→</button></div>
         </div>
         <p class="controls-hint" data-i18n="controlsHint">Steuerung: Pfeiltasten oder WASD. Auf dem Handy die Richtungstasten verwenden.</p>
+      </div>
+    </section>
+
+    <section class="play-section" id="roadGame" hidden aria-labelledby="roadTitle">
+      <div class="play-heading">
+        <div><p class="eyebrow" data-i18n="roadNowPlaying">ARCADIA ORIGINAL</p><h2 id="roadTitle">Road Hopper</h2></div>
+        <button class="close-game" id="closeRoad" type="button" data-i18n="roadClose">Schließen ×</button>
+      </div>
+      <div class="road-shell">
+        <div class="road-topline">
+          <div class="score-group"><span data-i18n="roadScoreLabel">Punkte</span><strong id="roadScore">0</strong></div>
+          <div class="score-group"><span data-i18n="roadBestLabel">Rekord</span><strong id="roadBest">0</strong></div>
+          <div class="score-group status-group"><span data-i18n="roadStatusLabel">Status</span><strong id="roadStatus" aria-live="polite">Bereit</strong></div>
+        </div>
+        <canvas id="roadCanvas" width="520" height="520" aria-label="Road Hopper Spielfeld"></canvas>
+        <div class="road-controls">
+          <button class="snake-action primary-action" id="roadStart" type="button" data-i18n="roadStart">Starten</button>
+          <button class="snake-action" id="roadPause" type="button" data-i18n="roadPause">Pause</button>
+          <button class="snake-action" id="roadRestart" type="button" data-i18n="roadRestart">Neu starten</button>
+        </div>
+        <div class="road-dpad" aria-label="Steuerung">
+          <button type="button" data-road-dir="up" aria-label="Nach vorne">↑</button>
+          <div>
+            <button type="button" data-road-dir="left" aria-label="Nach links">←</button>
+            <button type="button" data-road-dir="down" aria-label="Zurück">↓</button>
+            <button type="button" data-road-dir="right" aria-label="Nach rechts">→</button>
+          </div>
+        </div>
+        <p class="controls-hint" data-i18n="roadControlsHint">Pfeiltasten oder WASD. Auf dem Handy die Richtungstasten verwenden.</p>
       </div>
     </section>
 
