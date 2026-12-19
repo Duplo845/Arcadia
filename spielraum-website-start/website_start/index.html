@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Eine übersichtliche Sammlung kleiner Browserprojekte.">
-  <title>Spielraum</title>
+  <title>Arcadia</title>
   <link rel="stylesheet" href="style.css">
   <script src="script.js" defer></script>
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="#" aria-label="Spielraum Startseite"><span class="brand-mark">S</span><span>Spielraum</span></a>
+    <a class="brand" href="#" aria-label="Arcadia Startseite"><span class="brand-mark">A</span><span>Arcadia</span></a>
     <nav class="nav-links" aria-label="Hauptnavigation">
       <a href="#bibliothek" data-i18n="navLibrary">Bibliothek</a>
       <a href="#info" data-i18n="navAbout">Info</a>
@@ -54,7 +54,7 @@
             <div class="card-topline"><span class="tag" data-i18n="tagClassic">Klassiker</span><span class="card-number">01</span></div>
             <h3>Snake</h3>
             <p data-i18n="snakeDescription">Sammle Punkte und pass auf, dass du dich nicht selbst erwischst.</p>
-            <button class="text-button" type="button" data-coming="snake"><span data-i18n="openGame">Spiel öffnen</span> <span aria-hidden="true">↗</span></button>
+            <button class="text-button" type="button" data-open-game="snake"><span data-i18n="playSnake">Spielen</span> <span aria-hidden="true">↗</span></button>
           </div>
         </article>
 
@@ -81,13 +81,38 @@
       <p class="empty-state" id="emptyState" hidden data-i18n="emptyState">Keine passenden Einträge gefunden.</p>
     </section>
 
+    <section class="play-section" id="snakeGame" hidden aria-labelledby="snakeTitle">
+      <div class="play-heading">
+        <div><p class="eyebrow" data-i18n="nowPlaying">JETZT SPIELEN</p><h2 id="snakeTitle">Snake</h2></div>
+        <button class="close-game" id="closeSnake" type="button" data-i18n="closeGame">Schließen ×</button>
+      </div>
+      <div class="snake-shell">
+        <div class="snake-topline">
+          <div class="score-group"><span data-i18n="scoreLabel">Punkte</span><strong id="snakeScore">0</strong></div>
+          <div class="score-group"><span data-i18n="bestLabel">Bestleistung</span><strong id="snakeBest">0</strong></div>
+          <div class="score-group status-group"><span data-i18n="gameStatus">Status</span><strong id="snakeStatus" aria-live="polite">Bereit</strong></div>
+        </div>
+        <canvas id="snakeCanvas" width="600" height="600" aria-label="Snake Spielfeld"></canvas>
+        <div class="snake-controls">
+          <button class="snake-action primary-action" id="snakeStart" type="button" data-i18n="startGame">Starten</button>
+          <button class="snake-action" id="snakePause" type="button" data-i18n="pauseGame">Pause</button>
+          <button class="snake-action" id="snakeRestart" type="button" data-i18n="restartGame">Neu starten</button>
+        </div>
+        <div class="dpad" aria-label="Steuerung">
+          <button type="button" data-dir="up" aria-label="Nach oben">↑</button>
+          <div><button type="button" data-dir="left" aria-label="Nach links">←</button><button type="button" data-dir="down" aria-label="Nach unten">↓</button><button type="button" data-dir="right" aria-label="Nach rechts">→</button></div>
+        </div>
+        <p class="controls-hint" data-i18n="controlsHint">Steuerung: Pfeiltasten oder WASD. Auf dem Handy die Richtungstasten verwenden.</p>
+      </div>
+    </section>
+
     <section class="note-section" id="info">
       <div class="note-icon">✳</div>
       <div><h2 data-i18n="noteTitle">Ein Ort für kurze Pausen.</h2><p data-i18n="noteCopy">Die Sammlung wächst Schritt für Schritt. Weitere Spiele und Funktionen können später ergänzt werden.</p></div>
     </section>
   </main>
 
-  <footer><span>© <span id="year"></span> Spielraum</span><span data-i18n="footerText">Mit Sorgfalt gestaltet.</span></footer>
+  <footer><span>© <span id="year"></span> Arcadia</span><span data-i18n="footerText">Mit Sorgfalt gestaltet.</span></footer>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
