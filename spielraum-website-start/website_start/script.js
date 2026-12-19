@@ -9,6 +9,7 @@ const translations = {
     "2048Description": "Kombiniere gleiche Zahlen und erreiche den Zielwert.",
     pongDescription: "Ein einfaches Duell mit Ball und zwei Schlägern.",
     roadDescription: "Überquere Straßen und Flüsse, weiche dem Verkehr aus und komm so weit wie möglich.",
+    fullscreen: "Vollbild", exitFullscreen: "Vollbild verlassen",
     openGame: "Spiel öffnen", playRoad: "Spielen", roadNowPlaying: "ARCADIA ORIGINAL", roadClose: "Schließen ×", roadScoreLabel: "Punkte", roadBestLabel: "Rekord", roadStatusLabel: "Status", roadStart: "Starten", roadPause: "Pause", roadRestart: "Neu starten", roadControlsHint: "Steuerung: Pfeiltasten oder WASD. Auf dem Handy die Richtungstasten verwenden.", playSnake: "Snake spielen", nowPlaying: "JETZT SPIELEN", closeGame: "Schließen ×", scoreLabel: "Punkte", bestLabel: "Bestleistung", gameStatus: "Status", startGame: "Starten", pauseGame: "Pause", restartGame: "Neu starten", controlsHint: "Steuerung: Pfeiltasten oder WASD. Auf dem Handy die Richtungstasten verwenden.", statusReady: "Bereit", statusRunning: "Läuft", statusPaused: "Pausiert", statusOver: "Spiel vorbei", emptyState: "Keine passenden Einträge gefunden.",
     noteTitle: "Ein Ort für kurze Pausen.", noteCopy: "Die Sammlung wächst Schritt für Schritt. Weitere Spiele und Funktionen können später ergänzt werden.",
     footerText: "Mit Sorgfalt gestaltet.", count: n => `${n} Einträge`, coming: "Dieses Spiel bauen wir als Nächstes ein."
@@ -23,6 +24,7 @@ const translations = {
     "2048Description": "Combine matching numbers and reach the target value.",
     pongDescription: "A simple duel with a ball and two paddles.",
     roadDescription: "Cross roads and rivers, dodge traffic and see how far you can get.",
+    fullscreen: "Fullscreen", exitFullscreen: "Exit fullscreen",
     openGame: "Open game", playRoad: "Play", roadNowPlaying: "AN ARCADIA ORIGINAL", roadClose: "Close ×", roadScoreLabel: "Score", roadBestLabel: "Best", roadStatusLabel: "Status", roadStart: "Start", roadPause: "Pause", roadRestart: "Restart", roadControlsHint: "Controls: Arrow keys or WASD. On mobile, use the direction buttons.", playSnake: "Play Snake", nowPlaying: "NOW PLAYING", closeGame: "Close ×", scoreLabel: "Score", bestLabel: "Best score", gameStatus: "Status", startGame: "Start", pauseGame: "Pause", restartGame: "Restart", controlsHint: "Controls: Arrow keys or WASD. On mobile, use the direction buttons.", statusReady: "Ready", statusRunning: "Playing", statusPaused: "Paused", statusOver: "Game over", emptyState: "No matching entries found.",
     noteTitle: "A place for short breaks.", noteCopy: "The collection will grow step by step. More games and features can be added later.",
     footerText: "Made with care.", count: n => `${n} entries`, coming: "We’ll add this game next."
@@ -33,7 +35,93 @@ let language = "de";
 let activeFilter = "all";
 const cards = [...document.querySelectorAll(".game-card")];
 const searchInput = document.getElementById("searchInput");
+
 const toast = document.getElementById("toast");
+
+let immersiveScrollY = 0;
+function syncImmersiveBody() {
+  const active = ["snakeGame", "roadGame"].some(id => {
+    const section = document.getElementById(id);
+    return section && (section.classList.contains("game-fullscreen") || document.fullscreenElement === section);
+  });
+  const body = document.body;
+  if (active && !body.classList.contains("game-immersive")) {
+    immersiveScrollY = window.scrollY || 0;
+    body.style.top = `-${immersiveScrollY}px`;
+    body.classList.add("game-immersive");
+  } else if (!active && body.classList.contains("game-immersive")) {
+    body.classList.remove("game-immersive");
+    body.style.top = "";
+    window.scrollTo(0, immersiveScrollY);
+  }
+}
+
+function setupGameFullscreen(sectionId, buttonId) {
+  const section = document.getElementById(sectionId);
+  const button = document.getElementById(buttonId);
+  const refresh = () => {
+    const active = section.classList.contains("game-fullscreen") || document.fullscreenElement === section;
+    button.textContent = active ? translations[language].exitFullscreen : translations[language].fullscreen;
+    button.setAttribute("aria-pressed", String(active));
+    syncImmersiveBody();
+  };
+  button.addEventListener("click", async () => {
+    const active = section.classList.contains("game-fullscreen") || document.fullscreenElement === section;
+    if (active) {
+      section.classList.remove("game-fullscreen");
+      if (document.fullscreenElement === section && document.exitFullscreen) {
+        try { await document.exitFullscreen(); } catch (_) {}
+      }
+    } else {
+      if (section.requestFullscreen) {
+        try { await section.requestFullscreen(); } catch (_) {}
+      }
+      section.classList.add("game-fullscreen");
+    }
+    refresh();
+  });
+  document.addEventListener("fullscreenchange", () => {
+    if (document.fullscreenElement !== section) section.classList.remove("game-fullscreen");
+    refresh();
+  });
+  refresh();
+  return async () => {
+    section.classList.remove("game-fullscreen");
+    if (document.fullscreenElement === section && document.exitFullscreen) {
+      try { await document.exitFullscreen(); } catch (_) {}
+    }
+    refresh();
+  };
+}
+
+const exitSnakeFullscreen = setupGameFullscreen("snakeGame", "snakeFullscreen");
+const exitRoadFullscreen = setupGameFullscreen("roadGame", "roadFullscreen");
+
+function bindSwipeControls(canvas, onDirection) {
+  if (!canvas) return;
+  let startPoint = null;
+  canvas.style.touchAction = "none";
+  canvas.style.userSelect = "none";
+  canvas.addEventListener("pointerdown", event => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    event.preventDefault();
+    startPoint = { x: event.clientX, y: event.clientY, id: event.pointerId };
+    try { canvas.setPointerCapture(event.pointerId); } catch (_) {}
+  }, { passive: false });
+  canvas.addEventListener("pointerup", event => {
+    if (!startPoint || event.pointerId !== startPoint.id) return;
+    event.preventDefault();
+    const dx = event.clientX - startPoint.x;
+    const dy = event.clientY - startPoint.y;
+    startPoint = null;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return;
+    if (Math.abs(dx) > Math.abs(dy)) onDirection(dx > 0 ? "right" : "left");
+    else onDirection(dy > 0 ? "down" : "up");
+  }, { passive: false });
+  canvas.addEventListener("pointercancel", () => { startPoint = null; });
+  canvas.addEventListener("contextmenu", event => event.preventDefault());
+}
+
 
 function setLanguage(next) {
   language = next;
@@ -86,9 +174,10 @@ document.querySelectorAll("[data-open-game]").forEach(button => {
     drawSnake();
   });
 });
-document.getElementById("closeSnake").addEventListener("click", () => {
+document.getElementById("closeSnake").addEventListener("click", async () => {
   stopSnakeTimer();
   snakeState = "ready";
+  await exitSnakeFullscreen();
   document.getElementById("snakeGame").hidden = true;
   renderSnakeStatus();
 });
@@ -254,6 +343,7 @@ document.getElementById("snakeRestart").addEventListener("click", () => { resetS
 document.querySelectorAll("[data-dir]").forEach(button => {
   button.addEventListener("click", () => setSnakeDirection(button.dataset.dir));
 });
+bindSwipeControls(snakeCanvas, setSnakeDirection);
 document.addEventListener("keydown", event => {
   if (document.getElementById("snakeGame").hidden) return;
   const keyMap = {
@@ -816,8 +906,9 @@ setLanguage("de");
     });
   });
 
-  document.getElementById("closeRoad").addEventListener("click", () => {
+  document.getElementById("closeRoad").addEventListener("click", async () => {
     window.arcadiaStopRoad();
+    await exitRoadFullscreen();
     document.getElementById("roadGame").hidden = true;
   });
   document.getElementById("roadStart").addEventListener("click", start);
@@ -835,6 +926,7 @@ setLanguage("de");
   document.querySelectorAll("[data-road-dir]").forEach(button => {
     button.addEventListener("click", () => move(button.dataset.roadDir));
   });
+  bindSwipeControls(canvas, move);
   document.addEventListener("keydown", event => {
     if (document.getElementById("roadGame").hidden) return;
     const keys = {
