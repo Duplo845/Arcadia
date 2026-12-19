@@ -118,3 +118,41 @@ footer { max-width: 1104px; margin: auto; padding: 22px 28px 30px; display: flex
   .dpad { display: block; }
   .score-group strong { font-size: 16px; }
 }
+
+
+/* Road Hopper */
+.art-road { background: #26372d; }
+.art-road .art-symbol { color: #c9e6a3; font-size: 64px; }
+.road-shell { max-width: 650px; margin: auto; padding: 20px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.road-topline { display: flex; gap: 25px; margin-bottom: 16px; }
+#roadCanvas { display: block; width: min(100%, 520px); height: auto; margin: auto; border: 1px solid #30392b; border-radius: 10px; background: #18251e; touch-action: none; }
+.road-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; margin-top: 18px; }
+.road-dpad { display: none; margin: 18px auto 4px; width: 150px; }
+.road-dpad > button, .road-dpad div { display: flex; justify-content: center; }
+.road-dpad div { gap: 8px; margin-top: 8px; }
+.road-dpad button { width: 43px; height: 40px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel-2); color: var(--text); font-size: 18px; cursor: pointer; }
+.road-dpad button:active { background: #34412b; }
+@media (max-width: 640px) {
+  .road-shell { padding: 13px; }
+  .road-topline { gap: 16px; }
+  .road-dpad { display: block; }
+}
+
+
+/* Road Hopper */
+.art-road { background: #26372d; }
+.art-road .art-symbol { color: #c9e6a3; font-size: 64px; }
+.road-shell { max-width: 650px; margin: auto; padding: 20px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.road-topline { display: flex; gap: 25px; margin-bottom: 16px; }
+#roadCanvas { display: block; width: min(100%, 520px); height: auto; margin: auto; border: 1px solid #30392b; border-radius: 10px; background: #18251e; touch-action: none; }
+.road-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; margin-top: 18px; }
+.road-dpad { display: none; margin: 18px auto 4px; width: 150px; }
+.road-dpad > button, .road-dpad div { display: flex; justify-content: center; }
+.road-dpad div { gap: 8px; margin-top: 8px; }
+.road-dpad button { width: 43px; height: 40px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel-2); color: var(--text); font-size: 18px; cursor: pointer; }
+.road-dpad button:active { background: #34412b; }
+@media (max-width: 640px) {
+  .road-shell { padding: 13px; }
+  .road-topline { gap: 16px; }
+  .road-dpad { display: block; }
+}
