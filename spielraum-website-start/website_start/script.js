@@ -96,7 +96,7 @@ document.querySelectorAll("[data-coming]").forEach(button => {
   });
 });
 document.getElementById("year").textContent = new Date().getFullYear();
-setLanguage("de");
+
 
 
 // --- Snake ---
@@ -262,3 +262,4 @@ document.addEventListener("keydown", event => {
   }
 });
 resetSnake();
+setLanguage("de");
