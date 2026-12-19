@@ -135,6 +135,10 @@ function setLanguage(next) {
     el.placeholder = translations[language][el.dataset.i18nPlaceholder];
   });
   document.getElementById("languageToggle").textContent = language === "de" ? "EN" : "DE";
+  document.querySelectorAll(".fullscreen-action").forEach(button => {
+    const active = button.getAttribute("aria-pressed") === "true";
+    button.textContent = active ? translations[language].exitFullscreen : translations[language].fullscreen;
+  });
   updateCards();
   if (typeof renderSnakeStatus === "function") renderSnakeStatus();
 }
