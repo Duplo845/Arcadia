@@ -358,7 +358,7 @@ setLanguage("de");
   function playerVisual() {
     const animation = moveAnimation;
     const raw = animation.started ? Math.min(1, Math.max(0, (performance.now() - animation.started) / animation.duration)) : 1;
-    const eased = raw < 0.5 ? 4 * raw * raw * raw : 1 - Math.pow(-2 * raw + 2, 3) / 2;
+    const eased = 1 - Math.pow(1 - raw, 2);
     return {
       x: animation.fromX + (animation.toX - animation.fromX) * eased + visualOffsetX,
       depth: animation.fromDepth + (animation.toDepth - animation.fromDepth) * eased,
@@ -621,7 +621,7 @@ setLanguage("de");
     const visual = playerVisual();
     const y = screenRow(visual.depth) * TILE;
     const centerX = visual.x * TILE + TILE / 2;
-    const hopHeight = visual.hop * 15 + Math.sin(gameTime * 3.2) * 1.2;
+    const hopHeight = visual.hop * 7 + Math.sin(gameTime * 3.2) * 0.7;
     const bodyY = y + 6 - hopHeight;
     ctx.fillStyle = "rgba(0,0,0,.25)";
     ctx.beginPath();
@@ -707,8 +707,9 @@ setLanguage("de");
   function move(direction) {
     if (state !== "running") return;
     const now = performance.now();
-    if (now - lastMove < 255) return;
-    if (moveAnimation.started && now - moveAnimation.started < moveAnimation.duration) return;
+    // Quick hop cadence: accept a new move roughly every 100 ms.
+    // A new hop can begin before the previous short animation fully ends.
+    if (now - lastMove < 100) return;
 
     const currentVisual = playerVisual();
     const oldX = playerX;
@@ -726,7 +727,7 @@ setLanguage("de");
       fromDepth: currentVisual.depth,
       toDepth: playerDepth,
       started: now,
-      duration: 245
+      duration: 112
     };
     lastMove = now;
     addHopParticles(oldX, oldDepth);
@@ -749,7 +750,7 @@ setLanguage("de");
 
   function update(delta) {
     gameTime += delta;
-    const cameraEase = Math.min(1, delta * 4.2);
+    const cameraEase = Math.min(1, delta * 8.5);
     cameraY += (cameraTarget - cameraY) * cameraEase;
     const top = Math.floor(cameraStart());
     for (let depth = top; depth <= top + ROWS; depth++) {
