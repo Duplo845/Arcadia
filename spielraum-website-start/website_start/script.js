@@ -8,7 +8,7 @@ const translations = {
     snakeDescription: "Sammle Punkte und pass auf, dass du dich nicht selbst erwischst.",
     "2048Description": "Kombiniere gleiche Zahlen und erreiche den Zielwert.",
     pongDescription: "Ein einfaches Duell mit Ball und zwei Schlägern.",
-    openGame: "Spiel öffnen", emptyState: "Keine passenden Einträge gefunden.",
+    openGame: "Spiel öffnen", playSnake: "Snake spielen", nowPlaying: "JETZT SPIELEN", closeGame: "Schließen ×", scoreLabel: "Punkte", bestLabel: "Bestleistung", gameStatus: "Status", startGame: "Starten", pauseGame: "Pause", restartGame: "Neu starten", controlsHint: "Steuerung: Pfeiltasten oder WASD. Auf dem Handy die Richtungstasten verwenden.", statusReady: "Bereit", statusRunning: "Läuft", statusPaused: "Pausiert", statusOver: "Spiel vorbei", emptyState: "Keine passenden Einträge gefunden.",
     noteTitle: "Ein Ort für kurze Pausen.", noteCopy: "Die Sammlung wächst Schritt für Schritt. Weitere Spiele und Funktionen können später ergänzt werden.",
     footerText: "Mit Sorgfalt gestaltet.", count: n => `${n} Einträge`, coming: "Dieses Spiel bauen wir als Nächstes ein."
   },
@@ -21,7 +21,7 @@ const translations = {
     snakeDescription: "Collect points and be careful not to run into yourself.",
     "2048Description": "Combine matching numbers and reach the target value.",
     pongDescription: "A simple duel with a ball and two paddles.",
-    openGame: "Open game", emptyState: "No matching entries found.",
+    openGame: "Open game", playSnake: "Play Snake", nowPlaying: "NOW PLAYING", closeGame: "Close ×", scoreLabel: "Score", bestLabel: "Best score", gameStatus: "Status", startGame: "Start", pauseGame: "Pause", restartGame: "Restart", controlsHint: "Controls: Arrow keys or WASD. On mobile, use the direction buttons.", statusReady: "Ready", statusRunning: "Playing", statusPaused: "Paused", statusOver: "Game over", emptyState: "No matching entries found.",
     noteTitle: "A place for short breaks.", noteCopy: "The collection will grow step by step. More games and features can be added later.",
     footerText: "Made with care.", count: n => `${n} entries`, coming: "We’ll add this game next."
   }
@@ -46,6 +46,7 @@ function setLanguage(next) {
   });
   document.getElementById("languageToggle").textContent = language === "de" ? "EN" : "DE";
   updateCards();
+  if (typeof renderSnakeStatus === "function") renderSnakeStatus();
 }
 
 function updateCards() {
@@ -73,6 +74,20 @@ document.querySelectorAll(".filter").forEach(button => {
     updateCards();
   });
 });
+document.querySelectorAll("[data-open-game]").forEach(button => {
+  button.addEventListener("click", () => {
+    const section = document.getElementById("snakeGame");
+    section.hidden = false;
+    section.scrollIntoView({ behavior: "smooth", block: "start" });
+    drawSnake();
+  });
+});
+document.getElementById("closeSnake").addEventListener("click", () => {
+  stopSnakeTimer();
+  snakeState = "ready";
+  document.getElementById("snakeGame").hidden = true;
+  renderSnakeStatus();
+});
 document.querySelectorAll("[data-coming]").forEach(button => {
   button.addEventListener("click", () => {
     toast.textContent = translations[language].coming;
@@ -82,3 +97,168 @@ document.querySelectorAll("[data-coming]").forEach(button => {
 });
 document.getElementById("year").textContent = new Date().getFullYear();
 setLanguage("de");
+
+
+// --- Snake ---
+const snakeCanvas = document.getElementById("snakeCanvas");
+const snakeCtx = snakeCanvas.getContext("2d");
+const GRID = 30;
+const CELL = snakeCanvas.width / GRID;
+const directions = {
+  up: { x: 0, y: -1 }, down: { x: 0, y: 1 },
+  left: { x: -1, y: 0 }, right: { x: 1, y: 0 }
+};
+let snake = [];
+let snakeDirection = directions.right;
+let nextSnakeDirection = directions.right;
+let snakeFood = { x: 18, y: 15 };
+let snakeScore = 0;
+let snakeBest = 0;
+let snakeState = "ready";
+let snakeTimer = null;
+
+try { snakeBest = Number(localStorage.getItem("arcadia-snake-best") || 0); } catch (_) {}
+
+function tr(key) { return translations[language][key]; }
+function renderSnakeStatus() {
+  const labels = {
+    ready: "statusReady", running: "statusRunning",
+    paused: "statusPaused", over: "statusOver"
+  };
+  document.getElementById("snakeStatus").textContent = tr(labels[snakeState]);
+  document.getElementById("snakeScore").textContent = snakeScore;
+  document.getElementById("snakeBest").textContent = snakeBest;
+  document.getElementById("snakeStart").textContent = snakeState === "paused" ? (language === "de" ? "Weiter" : "Resume") : tr("startGame");
+}
+function resetSnake() {
+  snake = [{ x: 8, y: 15 }, { x: 7, y: 15 }, { x: 6, y: 15 }];
+  snakeDirection = directions.right;
+  nextSnakeDirection = directions.right;
+  snakeScore = 0;
+  placeSnakeFood();
+  snakeState = "ready";
+  renderSnakeStatus();
+  drawSnake();
+}
+function placeSnakeFood() {
+  do {
+    snakeFood = { x: Math.floor(Math.random() * GRID), y: Math.floor(Math.random() * GRID) };
+  } while (snake.some(part => part.x === snakeFood.x && part.y === snakeFood.y));
+}
+function drawSnake() {
+  if (!snakeCtx) return;
+  snakeCtx.fillStyle = "#11150f";
+  snakeCtx.fillRect(0, 0, snakeCanvas.width, snakeCanvas.height);
+  snakeCtx.strokeStyle = "rgba(201,230,163,.055)";
+  snakeCtx.lineWidth = 1;
+  for (let i = 0; i <= GRID; i++) {
+    const p = i * CELL;
+    snakeCtx.beginPath(); snakeCtx.moveTo(p, 0); snakeCtx.lineTo(p, snakeCanvas.height); snakeCtx.stroke();
+    snakeCtx.beginPath(); snakeCtx.moveTo(0, p); snakeCtx.lineTo(snakeCanvas.width, p); snakeCtx.stroke();
+  }
+  snakeCtx.fillStyle = "#e6a16c";
+  snakeCtx.beginPath();
+  snakeCtx.arc((snakeFood.x + .5) * CELL, (snakeFood.y + .5) * CELL, CELL * .34, 0, Math.PI * 2);
+  snakeCtx.fill();
+  snake.forEach((part, index) => {
+    snakeCtx.fillStyle = index === 0 ? "#e1f4c8" : "#a8ce80";
+    const inset = index === 0 ? 2 : 3;
+    snakeCtx.beginPath();
+    snakeCtx.roundRect(part.x * CELL + inset, part.y * CELL + inset, CELL - inset * 2, CELL - inset * 2, 5);
+    snakeCtx.fill();
+  });
+  if (snakeState === "ready" || snakeState === "paused" || snakeState === "over") {
+    snakeCtx.fillStyle = "rgba(10,12,9,.62)";
+    snakeCtx.fillRect(0, 0, snakeCanvas.width, snakeCanvas.height);
+    snakeCtx.fillStyle = "#f0f1eb";
+    snakeCtx.textAlign = "center";
+    snakeCtx.font = "600 27px system-ui, sans-serif";
+    const message = snakeState === "over" ? (language === "de" ? "Spiel vorbei" : "Game over") :
+      snakeState === "paused" ? (language === "de" ? "Pausiert" : "Paused") :
+      (language === "de" ? "Bereit?" : "Ready?");
+    snakeCtx.fillText(message, snakeCanvas.width / 2, snakeCanvas.height / 2);
+    snakeCtx.font = "14px system-ui, sans-serif";
+    snakeCtx.fillStyle = "#c0c6b8";
+    snakeCtx.fillText(language === "de" ? "Drücke Starten zum Spielen" : "Press Start to play", snakeCanvas.width / 2, snakeCanvas.height / 2 + 30);
+  }
+}
+function stopSnakeTimer() {
+  if (snakeTimer !== null) window.clearInterval(snakeTimer);
+  snakeTimer = null;
+}
+function startSnake() {
+  if (snakeState === "running") return;
+  if (snakeState === "ready" || snakeState === "over") resetSnake();
+  snakeState = "running";
+  renderSnakeStatus();
+  drawSnake();
+  stopSnakeTimer();
+  snakeTimer = window.setInterval(stepSnake, 115);
+}
+function pauseSnake() {
+  if (snakeState !== "running") return;
+  stopSnakeTimer();
+  snakeState = "paused";
+  renderSnakeStatus();
+  drawSnake();
+}
+function endSnake() {
+  stopSnakeTimer();
+  snakeState = "over";
+  renderSnakeStatus();
+  drawSnake();
+}
+function setSnakeDirection(direction) {
+  const chosen = directions[direction];
+  if (!chosen || snakeState !== "running") return;
+  if (chosen.x === -snakeDirection.x && chosen.y === -snakeDirection.y) return;
+  nextSnakeDirection = chosen;
+}
+function stepSnake() {
+  snakeDirection = nextSnakeDirection;
+  const head = { x: snake[0].x + snakeDirection.x, y: snake[0].y + snakeDirection.y };
+  const eating = head.x === snakeFood.x && head.y === snakeFood.y;
+  const bodyToCheck = eating ? snake : snake.slice(0, -1);
+  if (head.x < 0 || head.x >= GRID || head.y < 0 || head.y >= GRID ||
+      bodyToCheck.some(part => part.x === head.x && part.y === head.y)) {
+    endSnake();
+    return;
+  }
+  snake.unshift(head);
+  if (eating) {
+    snakeScore += 10;
+    if (snakeScore > snakeBest) {
+      snakeBest = snakeScore;
+      try { localStorage.setItem("arcadia-snake-best", String(snakeBest)); } catch (_) {}
+    }
+    placeSnakeFood();
+    renderSnakeStatus();
+  } else {
+    snake.pop();
+  }
+  drawSnake();
+}
+document.getElementById("snakeStart").addEventListener("click", startSnake);
+document.getElementById("snakePause").addEventListener("click", pauseSnake);
+document.getElementById("snakeRestart").addEventListener("click", () => { resetSnake(); startSnake(); });
+document.querySelectorAll("[data-dir]").forEach(button => {
+  button.addEventListener("click", () => setSnakeDirection(button.dataset.dir));
+});
+document.addEventListener("keydown", event => {
+  if (document.getElementById("snakeGame").hidden) return;
+  const keyMap = {
+    ArrowUp: "up", w: "up", W: "up",
+    ArrowDown: "down", s: "down", S: "down",
+    ArrowLeft: "left", a: "left", A: "left",
+    ArrowRight: "right", d: "right", D: "right"
+  };
+  const direction = keyMap[event.key];
+  if (direction) {
+    event.preventDefault();
+    setSnakeDirection(direction);
+  } else if (event.code === "Space" && snakeState !== "over") {
+    event.preventDefault();
+    snakeState === "running" ? pauseSnake() : startSnake();
+  }
+});
+resetSnake();
