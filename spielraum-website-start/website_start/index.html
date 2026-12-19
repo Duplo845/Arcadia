@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Eine übersichtliche Sammlung kleiner Browserprojekte.">
+  <title>Spielraum</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="Spielraum Startseite"><span class="brand-mark">S</span><span>Spielraum</span></a>
+    <nav class="nav-links" aria-label="Hauptnavigation">
+      <a href="#bibliothek" data-i18n="navLibrary">Bibliothek</a>
+      <a href="#info" data-i18n="navAbout">Info</a>
+    </nav>
+    <button class="language-button" id="languageToggle" type="button" aria-label="Sprache wechseln">EN</button>
+  </header>
+
+  <main>
+    <section class="hero">
+      <p class="eyebrow" data-i18n="eyebrow">DEINE SAMMLUNG</p>
+      <h1 data-i18n="heroTitle">Kleine Spiele. Große Pausen.</h1>
+      <p class="hero-copy" data-i18n="heroCopy">Finde etwas zum Spielen – einfach auswählen und loslegen.</p>
+      <a class="primary-button" href="#bibliothek" data-i18n="browseButton">Bibliothek ansehen <span aria-hidden="true">→</span></a>
+    </section>
+
+    <section class="library-section" id="bibliothek">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow" data-i18n="collectionLabel">DIE SAMMLUNG</p>
+          <h2 data-i18n="libraryTitle">Bibliothek</h2>
+        </div>
+        <span class="game-count" id="gameCount">3 Einträge</span>
+      </div>
+
+      <div class="toolbar">
+        <label class="search-wrap">
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input id="searchInput" type="search" placeholder="Spiele durchsuchen…" data-i18n-placeholder="searchPlaceholder">
+        </label>
+        <div class="filters" role="group" aria-label="Kategorien">
+          <button class="filter active" data-filter="all" data-i18n="filterAll">Alle</button>
+          <button class="filter" data-filter="arcade" data-i18n="filterArcade">Klassiker</button>
+          <button class="filter" data-filter="puzzle" data-i18n="filterPuzzle">Denken</button>
+        </div>
+      </div>
+
+      <div class="game-grid" id="gameGrid">
+        <article class="game-card" data-category="arcade" data-name-de="Snake" data-name-en="Snake">
+          <div class="game-art art-snake"><span class="art-symbol">⌁</span><span class="art-caption">01</span></div>
+          <div class="card-content">
+            <div class="card-topline"><span class="tag" data-i18n="tagClassic">Klassiker</span><span class="card-number">01</span></div>
+            <h3>Snake</h3>
+            <p data-i18n="snakeDescription">Sammle Punkte und pass auf, dass du dich nicht selbst erwischst.</p>
+            <button class="text-button" type="button" data-coming="snake"><span data-i18n="openGame">Spiel öffnen</span> <span aria-hidden="true">↗</span></button>
+          </div>
+        </article>
+
+        <article class="game-card" data-category="puzzle" data-name-de="2048" data-name-en="2048">
+          <div class="game-art art-2048"><span class="art-symbol">2048</span><span class="art-caption">02</span></div>
+          <div class="card-content">
+            <div class="card-topline"><span class="tag" data-i18n="tagThinking">Denken</span><span class="card-number">02</span></div>
+            <h3>2048</h3>
+            <p data-i18n="2048Description">Kombiniere gleiche Zahlen und erreiche den Zielwert.</p>
+            <button class="text-button" type="button" data-coming="2048"><span data-i18n="openGame">Spiel öffnen</span> <span aria-hidden="true">↗</span></button>
+          </div>
+        </article>
+
+        <article class="game-card" data-category="arcade" data-name-de="Pong" data-name-en="Pong">
+          <div class="game-art art-pong"><span class="art-symbol">●</span><span class="art-caption">03</span></div>
+          <div class="card-content">
+            <div class="card-topline"><span class="tag" data-i18n="tagClassic">Klassiker</span><span class="card-number">03</span></div>
+            <h3>Pong</h3>
+            <p data-i18n="pongDescription">Ein einfaches Duell mit Ball und zwei Schlägern.</p>
+            <button class="text-button" type="button" data-coming="pong"><span data-i18n="openGame">Spiel öffnen</span> <span aria-hidden="true">↗</span></button>
+          </div>
+        </article>
+      </div>
+      <p class="empty-state" id="emptyState" hidden data-i18n="emptyState">Keine passenden Einträge gefunden.</p>
+    </section>
+
+    <section class="note-section" id="info">
+      <div class="note-icon">✳</div>
+      <div><h2 data-i18n="noteTitle">Ein Ort für kurze Pausen.</h2><p data-i18n="noteCopy">Die Sammlung wächst Schritt für Schritt. Weitere Spiele und Funktionen können später ergänzt werden.</p></div>
+    </section>
+  </main>
+
+  <footer><span>© <span id="year"></span> Spielraum</span><span data-i18n="footerText">Mit Sorgfalt gestaltet.</span></footer>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
