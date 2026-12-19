@@ -313,3 +313,69 @@ body.game-immersive {
   border-color: var(--accent);
   color: var(--accent);
 }
+
+
+/* Keep touch direction pads hidden on desktop, with W centred above S. */
+.dpad, .road-dpad { display: none; }
+.dpad, .road-dpad {
+  grid-template-columns: repeat(3, 48px);
+  grid-template-rows: 46px 46px;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  width: auto;
+  margin: 18px auto 4px;
+}
+.dpad > button, .road-dpad > button {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: center;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  margin: 0;
+}
+.dpad div, .road-dpad div {
+  grid-column: 1 / 4;
+  grid-row: 2;
+  display: grid;
+  grid-template-columns: repeat(3, 48px);
+  justify-content: center;
+  gap: 7px;
+  width: auto;
+  margin: 0;
+}
+.dpad button, .road-dpad button {
+  width: 48px;
+  min-width: 48px;
+  height: 46px;
+  min-height: 46px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+@media (pointer: coarse), (max-width: 640px) {
+  .dpad, .road-dpad { display: grid; }
+}
+@media (max-height: 760px) and (pointer: coarse) {
+  .play-section.game-fullscreen #snakeCanvas,
+  .play-section.game-fullscreen #roadCanvas,
+  .play-section:fullscreen #snakeCanvas,
+  .play-section:fullscreen #roadCanvas {
+    width: min(100%, 44dvh);
+    max-height: 44dvh;
+  }
+  .play-section.game-fullscreen .play-heading,
+  .play-section:fullscreen .play-heading { margin-bottom: 6px; }
+  .play-section.game-fullscreen .snake-topline,
+  .play-section.game-fullscreen .road-topline,
+  .play-section:fullscreen .snake-topline,
+  .play-section:fullscreen .road-topline { margin-bottom: 8px; }
+  .play-section.game-fullscreen .snake-controls,
+  .play-section.game-fullscreen .road-controls,
+  .play-section:fullscreen .snake-controls,
+  .play-section:fullscreen .road-controls { margin-top: 9px; }
+}
