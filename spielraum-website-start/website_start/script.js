@@ -8,7 +8,8 @@ const translations = {
     snakeDescription: "Sammle Punkte und pass auf, dass du dich nicht selbst erwischst.",
     "2048Description": "Kombiniere gleiche Zahlen und erreiche den Zielwert.",
     pongDescription: "Ein einfaches Duell mit Ball und zwei Schlägern.",
-    openGame: "Spiel öffnen", playSnake: "Snake spielen", nowPlaying: "JETZT SPIELEN", closeGame: "Schließen ×", scoreLabel: "Punkte", bestLabel: "Bestleistung", gameStatus: "Status", startGame: "Starten", pauseGame: "Pause", restartGame: "Neu starten", controlsHint: "Steuerung: Pfeiltasten oder WASD. Auf dem Handy die Richtungstasten verwenden.", statusReady: "Bereit", statusRunning: "Läuft", statusPaused: "Pausiert", statusOver: "Spiel vorbei", emptyState: "Keine passenden Einträge gefunden.",
+    roadDescription: "Überquere Straßen und Flüsse, weiche dem Verkehr aus und komm so weit wie möglich.",
+    openGame: "Spiel öffnen", playRoad: "Spielen", roadNowPlaying: "ARCADIA ORIGINAL", roadClose: "Schließen ×", roadScoreLabel: "Punkte", roadBestLabel: "Rekord", roadStatusLabel: "Status", roadStart: "Starten", roadPause: "Pause", roadRestart: "Neu starten", roadControlsHint: "Steuerung: Pfeiltasten oder WASD. Auf dem Handy die Richtungstasten verwenden.", playSnake: "Snake spielen", nowPlaying: "JETZT SPIELEN", closeGame: "Schließen ×", scoreLabel: "Punkte", bestLabel: "Bestleistung", gameStatus: "Status", startGame: "Starten", pauseGame: "Pause", restartGame: "Neu starten", controlsHint: "Steuerung: Pfeiltasten oder WASD. Auf dem Handy die Richtungstasten verwenden.", statusReady: "Bereit", statusRunning: "Läuft", statusPaused: "Pausiert", statusOver: "Spiel vorbei", emptyState: "Keine passenden Einträge gefunden.",
     noteTitle: "Ein Ort für kurze Pausen.", noteCopy: "Die Sammlung wächst Schritt für Schritt. Weitere Spiele und Funktionen können später ergänzt werden.",
     footerText: "Mit Sorgfalt gestaltet.", count: n => `${n} Einträge`, coming: "Dieses Spiel bauen wir als Nächstes ein."
   },
@@ -21,7 +22,8 @@ const translations = {
     snakeDescription: "Collect points and be careful not to run into yourself.",
     "2048Description": "Combine matching numbers and reach the target value.",
     pongDescription: "A simple duel with a ball and two paddles.",
-    openGame: "Open game", playSnake: "Play Snake", nowPlaying: "NOW PLAYING", closeGame: "Close ×", scoreLabel: "Score", bestLabel: "Best score", gameStatus: "Status", startGame: "Start", pauseGame: "Pause", restartGame: "Restart", controlsHint: "Controls: Arrow keys or WASD. On mobile, use the direction buttons.", statusReady: "Ready", statusRunning: "Playing", statusPaused: "Paused", statusOver: "Game over", emptyState: "No matching entries found.",
+    roadDescription: "Cross roads and rivers, dodge traffic and see how far you can get.",
+    openGame: "Open game", playRoad: "Play", roadNowPlaying: "AN ARCADIA ORIGINAL", roadClose: "Close ×", roadScoreLabel: "Score", roadBestLabel: "Best", roadStatusLabel: "Status", roadStart: "Start", roadPause: "Pause", roadRestart: "Restart", roadControlsHint: "Controls: Arrow keys or WASD. On mobile, use the direction buttons.", playSnake: "Play Snake", nowPlaying: "NOW PLAYING", closeGame: "Close ×", scoreLabel: "Score", bestLabel: "Best score", gameStatus: "Status", startGame: "Start", pauseGame: "Pause", restartGame: "Restart", controlsHint: "Controls: Arrow keys or WASD. On mobile, use the direction buttons.", statusReady: "Ready", statusRunning: "Playing", statusPaused: "Paused", statusOver: "Game over", emptyState: "No matching entries found.",
     noteTitle: "A place for short breaks.", noteCopy: "The collection will grow step by step. More games and features can be added later.",
     footerText: "Made with care.", count: n => `${n} entries`, coming: "We’ll add this game next."
   }
@@ -76,6 +78,8 @@ document.querySelectorAll(".filter").forEach(button => {
 });
 document.querySelectorAll("[data-open-game]").forEach(button => {
   button.addEventListener("click", () => {
+    if (window.arcadiaStopRoad) window.arcadiaStopRoad();
+    document.querySelectorAll(".play-section").forEach(panel => { if (panel.id !== "snakeGame") panel.hidden = true; });
     const section = document.getElementById("snakeGame");
     section.hidden = false;
     section.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -208,6 +212,12 @@ function endSnake() {
   renderSnakeStatus();
   drawSnake();
 }
+window.arcadiaStopSnake = () => {
+  stopSnakeTimer();
+  if (snakeState === "running") snakeState = "paused";
+  renderSnakeStatus();
+  drawSnake();
+};
 function setSnakeDirection(direction) {
   const chosen = directions[direction];
   if (!chosen || snakeState !== "running") return;
