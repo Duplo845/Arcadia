@@ -86,3 +86,35 @@ footer { max-width: 1104px; margin: auto; padding: 22px 28px 30px; display: flex
   .game-art { height: 165px; }
   footer { gap: 12px; flex-wrap: wrap; }
 }
+
+
+/* Snake game */
+[hidden] { display: none !important; }
+.play-section { padding: 8px 0 76px; scroll-margin-top: 20px; }
+.play-heading { display: flex; justify-content: space-between; align-items: end; margin-bottom: 20px; }
+.play-heading .eyebrow { margin-bottom: 7px; }
+.close-game { border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 999px; padding: 8px 13px; cursor: pointer; font-size: 12px; }
+.close-game:hover { color: var(--text); border-color: var(--accent); }
+.snake-shell { max-width: 650px; margin: auto; padding: 20px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.snake-topline { display: flex; gap: 25px; margin-bottom: 16px; }
+.score-group { display: grid; gap: 2px; }
+.score-group span { color: var(--muted); font-size: 10px; }
+.score-group strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+.status-group { margin-left: auto; text-align: right; }
+#snakeCanvas { display: block; width: min(100%, 600px); height: auto; margin: auto; border: 1px solid #30392b; border-radius: 10px; background: #11150f; touch-action: none; }
+.snake-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; margin-top: 18px; }
+.snake-action { border: 1px solid var(--line); border-radius: 999px; padding: 10px 16px; background: var(--panel-2); color: var(--text); cursor: pointer; font-size: 12px; }
+.snake-action:hover { border-color: var(--accent); }
+.snake-action.primary-action { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 750; }
+.dpad { display: none; margin: 18px auto 4px; width: 150px; }
+.dpad > button, .dpad div { display: flex; justify-content: center; }
+.dpad div { gap: 8px; margin-top: 8px; }
+.dpad button { width: 43px; height: 40px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel-2); color: var(--text); font-size: 18px; cursor: pointer; }
+.dpad button:active { background: #34412b; }
+.controls-hint { margin: 14px 0 0; text-align: center; color: var(--muted); font-size: 11px; }
+@media (max-width: 640px) {
+  .snake-shell { padding: 13px; }
+  .snake-topline { gap: 16px; }
+  .dpad { display: block; }
+  .score-group strong { font-size: 16px; }
+}
