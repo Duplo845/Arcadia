@@ -293,6 +293,14 @@ setLanguage("de");
   let frame = 0;
   let lastTime = 0;
   let lastMove = 0;
+  let gameTime = 0;
+  let cameraY = 0;
+  let cameraTarget = 0;
+  let visualOffsetX = 0;
+  let moveAnimation = { fromX: 6, toX: 6, fromDepth: 0, toDepth: 0, started: 0, duration: 245 };
+  let particles = [];
+  let audioContext = null;
+  let soundEnabled = true;
 
   try { best = Number(localStorage.getItem("arcadia-roadhopper-best") || 0); } catch (_) {}
 
@@ -303,8 +311,98 @@ setLanguage("de");
   const language = () => document.documentElement.lang === "en" ? "en" : "de";
   const t = key => text[language()][key];
 
-  function cameraStart() { return Math.max(0, playerDepth - 5); }
+  function updateSoundButton() {
+    const button = document.getElementById("roadSoundToggle");
+    if (!button) return;
+    button.textContent = soundEnabled
+      ? (language() === "de" ? "Ton: An" : "Sound: On")
+      : (language() === "de" ? "Ton: Aus" : "Sound: Off");
+    button.setAttribute("aria-pressed", String(soundEnabled));
+  }
+
+  function playSfx(kind) {
+    if (!soundEnabled) return;
+    try {
+      const AudioCtor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtor) return;
+      if (!audioContext) audioContext = new AudioCtor();
+      if (audioContext.state === "suspended") audioContext.resume();
+      const now = audioContext.currentTime;
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      const presets = {
+        hop: { start: 560, end: 760, duration: 0.095, volume: 0.055, type: "sine" },
+        start: { start: 430, end: 660, duration: 0.16, volume: 0.045, type: "triangle" },
+        crash: { start: 190, end: 58, duration: 0.28, volume: 0.085, type: "sawtooth" },
+        water: { start: 520, end: 280, duration: 0.19, volume: 0.045, type: "sine" }
+      };
+      const sound = presets[kind] || presets.hop;
+      oscillator.type = sound.type;
+      oscillator.frequency.setValueAtTime(sound.start, now);
+      oscillator.frequency.exponentialRampToValueAtTime(sound.end, now + sound.duration);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(sound.volume, now + 0.018);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + sound.duration);
+      oscillator.connect(gain);
+      gain.connect(audioContext.destination);
+      oscillator.start(now);
+      oscillator.stop(now + sound.duration + 0.02);
+    } catch (_) {
+      // Audio remains optional; gameplay must work if Web Audio is unavailable.
+    }
+  }
+
+  function cameraStart() { return cameraY; }
   function screenRow(depth) { return ROWS - 1 - (depth - cameraStart()); }
+
+  function playerVisual() {
+    const animation = moveAnimation;
+    const raw = animation.started ? Math.min(1, Math.max(0, (performance.now() - animation.started) / animation.duration)) : 1;
+    const eased = raw < 0.5 ? 4 * raw * raw * raw : 1 - Math.pow(-2 * raw + 2, 3) / 2;
+    return {
+      x: animation.fromX + (animation.toX - animation.fromX) * eased + visualOffsetX,
+      depth: animation.fromDepth + (animation.toDepth - animation.fromDepth) * eased,
+      hop: Math.sin(raw * Math.PI),
+      progress: raw
+    };
+  }
+
+  function addHopParticles(x, depth) {
+    const originX = x * TILE + TILE / 2;
+    const originY = screenRow(depth) * TILE + TILE * 0.78;
+    for (let i = 0; i < 5; i++) {
+      particles.push({
+        x: originX + (Math.random() - 0.5) * 13,
+        y: originY + (Math.random() - 0.5) * 5,
+        vx: (Math.random() - 0.5) * 30,
+        vy: -12 - Math.random() * 22,
+        age: 0,
+        life: 0.28 + Math.random() * 0.12
+      });
+    }
+  }
+
+  function updateParticles(delta) {
+    particles = particles.filter(particle => {
+      particle.age += delta;
+      particle.x += particle.vx * delta;
+      particle.y += particle.vy * delta;
+      particle.vy += 58 * delta;
+      return particle.age < particle.life;
+    });
+  }
+
+  function drawParticles() {
+    particles.forEach(particle => {
+      const alpha = Math.max(0, 1 - particle.age / particle.life);
+      ctx.globalAlpha = alpha * 0.75;
+      ctx.fillStyle = "#d6dfb4";
+      ctx.beginPath();
+      ctx.arc(particle.x, particle.y, 1.5 + alpha * 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+  }
 
   function laneAt(depth) {
     if (lanes.has(depth)) return lanes.get(depth);
@@ -320,8 +418,8 @@ setLanguage("de");
       if (previous.type === "road" && previousTwo.type === "road" && Math.random() < 0.55) type = "grass";
     }
     const direction = depth % 2 === 0 ? 1 : -1;
-    const difficulty = Math.min(0.65, Math.floor(depth / 12) * 0.1);
-    const lane = { depth, type, direction, speed: type === "water" ? 0.55 + Math.random() * 0.22 + difficulty : 1.0 + Math.random() * 0.65 + difficulty, objects: [] };
+    const difficulty = Math.min(0.45, Math.floor(depth / 14) * 0.07);
+    const lane = { depth, type, direction, speed: type === "water" ? 0.38 + Math.random() * 0.15 + difficulty : 0.66 + Math.random() * 0.42 + difficulty, objects: [] };
     if (type === "road") {
       const count = Math.random() < 0.55 ? 2 : 3;
       for (let i = 0; i < count; i++) {
@@ -389,13 +487,33 @@ setLanguage("de");
   }
 
   function drawGrass(y, depth) {
-    ctx.fillStyle = depth % 2 ? "#294832" : "#2d5037";
+    const gradient = ctx.createLinearGradient(0, y, 0, y + TILE);
+    gradient.addColorStop(0, depth % 2 ? "#31583d" : "#2d5239");
+    gradient.addColorStop(1, depth % 2 ? "#294a34" : "#284a33");
+    ctx.fillStyle = gradient;
     ctx.fillRect(0, y, canvas.width, TILE);
     for (let x = 0; x < COLS; x++) {
       const seed = Math.abs(Math.sin((depth + 1) * 91 + x * 37) * 10000) % 1;
-      if (seed > 0.64) {
-        ctx.fillStyle = "rgba(201,230,163,.16)";
-        ctx.fillRect(x * TILE + 8 + seed * 12, y + 9 + seed * 18, 3, 5);
+      const px = x * TILE + 5 + seed * 24;
+      const py = y + 6 + ((seed * 31) % 20);
+      if (seed > 0.78) {
+        ctx.fillStyle = "rgba(20,43,29,.28)";
+        ctx.beginPath(); ctx.ellipse(px + 5, py + 18, 8, 3, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = seed > 0.9 ? "#688d51" : "#527849";
+        ctx.beginPath(); ctx.arc(px + 4, py + 11, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(px + 9, py + 9, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "rgba(222,239,177,.28)";
+        ctx.beginPath(); ctx.arc(px + 2, py + 8, 2, 0, Math.PI * 2); ctx.fill();
+      } else if (seed < 0.19) {
+        ctx.strokeStyle = "rgba(190,219,145,.65)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(px, py + 13); ctx.lineTo(px + 1, py + 4); ctx.stroke();
+        ctx.fillStyle = "#d8d89a";
+        ctx.beginPath(); ctx.arc(px + 1, py + 4, 2.2, 0, Math.PI * 2); ctx.fill();
+      } else if (seed > 0.55) {
+        ctx.fillStyle = "rgba(190,219,145,.22)";
+        ctx.fillRect(px, py + 5, 2, 8);
+        ctx.fillRect(px + 5, py + 8, 2, 6);
       }
     }
   }
@@ -407,81 +525,122 @@ setLanguage("de");
       return;
     }
     if (lane.type === "road") {
-      ctx.fillStyle = "#45494b";
+      const roadGradient = ctx.createLinearGradient(0, y, 0, y + TILE);
+      roadGradient.addColorStop(0, "#555d60");
+      roadGradient.addColorStop(0.5, "#454c4f");
+      roadGradient.addColorStop(1, "#394145");
+      ctx.fillStyle = roadGradient;
       ctx.fillRect(0, y, canvas.width, TILE);
-      ctx.fillStyle = "#d9d4ad";
-      ctx.fillRect(0, y + 2, canvas.width, 2);
-      ctx.fillRect(0, y + TILE - 4, canvas.width, 2);
-      ctx.fillStyle = "rgba(255,255,255,.52)";
-      for (let x = 0; x < COLS; x += 2) ctx.fillRect(x * TILE + 8, y + TILE / 2 - 1, 21, 2);
+      ctx.fillStyle = "rgba(232,222,184,.8)";
+      ctx.fillRect(0, y + 1, canvas.width, 2);
+      ctx.fillRect(0, y + TILE - 3, canvas.width, 2);
+      ctx.fillStyle = "rgba(255,255,255,.34)";
+      for (let x = 0; x < COLS; x += 2) {
+        ctx.fillRect(x * TILE + 7, y + TILE / 2 - 1, 22, 2);
+      }
       lane.objects.forEach(object => eachWrappedObject(object, x => {
         if (x > COLS || x + object.length < 0) return;
         const left = x * TILE;
         const width = object.length * TILE;
-        ctx.fillStyle = "#25292b";
-        roundedRect(left + 2, y + 10, width, 22, 6);
+        const bodyX = left + 1;
+        const bodyW = width - 2;
+        ctx.fillStyle = "rgba(0,0,0,.28)";
+        roundedRect(bodyX + 2, y + 12, bodyW, 22, 7);
+        ctx.fillStyle = "#202629";
+        roundedRect(bodyX + 3, y + 7, bodyW - 5, 27, 7);
         ctx.fillStyle = object.color;
-        roundedRect(left + 1, y + 8, width, 21, 6);
-        ctx.fillStyle = "rgba(255,255,255,.68)";
-        roundedRect(left + width * 0.25, y + 11, width * 0.45, 6, 2);
-        ctx.fillStyle = "#202326";
-        ctx.fillRect(left + width * 0.18, y + 5, 7, 5);
-        ctx.fillRect(left + width * 0.72, y + 5, 7, 5);
-        ctx.fillRect(left + width * 0.18, y + 29, 7, 5);
-        ctx.fillRect(left + width * 0.72, y + 29, 7, 5);
+        roundedRect(bodyX, y + 7, bodyW - 2, 23, 7);
+        ctx.fillStyle = "rgba(255,255,255,.2)";
+        roundedRect(bodyX + 4, y + 8, bodyW - 10, 4, 3);
+        ctx.fillStyle = "#202d35";
+        roundedRect(bodyX + bodyW * 0.27, y + 10, bodyW * 0.43, 10, 4);
+        ctx.fillStyle = "rgba(209,235,239,.68)";
+        roundedRect(bodyX + bodyW * 0.31, y + 11, bodyW * 0.34, 3, 2);
+        ctx.fillStyle = "#1c2226";
+        ctx.fillRect(bodyX + bodyW * 0.17, y + 4, 7, 6);
+        ctx.fillRect(bodyX + bodyW * 0.72, y + 4, 7, 6);
+        ctx.fillRect(bodyX + bodyW * 0.17, y + 28, 7, 6);
+        ctx.fillRect(bodyX + bodyW * 0.72, y + 28, 7, 6);
+        ctx.fillStyle = "#f4e3a2";
+        ctx.fillRect(bodyX + bodyW - 5, y + 13, 3, 4);
+        ctx.fillRect(bodyX + bodyW - 5, y + 22, 3, 4);
+        ctx.fillStyle = "#d66c62";
+        ctx.fillRect(bodyX + 1, y + 13, 3, 4);
+        ctx.fillRect(bodyX + 1, y + 22, 3, 4);
       }));
       return;
     }
-    ctx.fillStyle = "#246078";
+    const waterGradient = ctx.createLinearGradient(0, y, 0, y + TILE);
+    waterGradient.addColorStop(0, "#2c7890");
+    waterGradient.addColorStop(0.55, "#24677e");
+    waterGradient.addColorStop(1, "#1c536c");
+    ctx.fillStyle = waterGradient;
     ctx.fillRect(0, y, canvas.width, TILE);
-    ctx.strokeStyle = "rgba(190,229,236,.16)";
+    ctx.strokeStyle = "rgba(206,239,239,.19)";
     ctx.lineWidth = 1;
-    for (let x = 0; x < COLS; x += 2) {
+    for (let x = 0; x < COLS; x += 1) {
+      const waveX = x * TILE + ((gameTime * 17 + lane.depth * 9 + x * 11) % 25);
+      const waveY = y + 8 + ((x + lane.depth) % 3) * 10;
       ctx.beginPath();
-      ctx.moveTo(x * TILE + 7, y + 10 + (lane.depth % 3) * 3);
-      ctx.lineTo(x * TILE + 22, y + 10 + (lane.depth % 3) * 3);
+      ctx.moveTo(waveX, waveY);
+      ctx.quadraticCurveTo(waveX + 5, waveY - 3, waveX + 11, waveY);
       ctx.stroke();
     }
     lane.objects.forEach(object => eachWrappedObject(object, x => {
       if (x > COLS || x + object.length < 0) return;
       const left = x * TILE;
       const width = object.length * TILE;
-      ctx.fillStyle = "#805636";
-      roundedRect(left, y + 7, width, 27, 8);
-      ctx.fillStyle = "#a97849";
-      ctx.fillRect(left + 8, y + 10, Math.max(8, width - 16), 3);
-      ctx.strokeStyle = "rgba(52,34,21,.5)";
-      ctx.beginPath();
-      ctx.moveTo(left + 13, y + 15);
-      ctx.lineTo(left + 13, y + 29);
-      ctx.moveTo(left + width - 13, y + 15);
-      ctx.lineTo(left + width - 13, y + 29);
-      ctx.stroke();
+      ctx.fillStyle = "rgba(0,0,0,.24)";
+      roundedRect(left + 2, y + 13, width, 23, 8);
+      ctx.fillStyle = "#754a31";
+      roundedRect(left, y + 6, width, 27, 8);
+      ctx.fillStyle = "#a87548";
+      roundedRect(left + 3, y + 8, Math.max(8, width - 6), 7, 4);
+      ctx.fillStyle = "rgba(230,190,130,.42)";
+      ctx.fillRect(left + 8, y + 10, Math.max(8, width - 16), 2);
+      ctx.strokeStyle = "rgba(59,35,22,.55)";
+      ctx.lineWidth = 2;
+      for (let ring = 0; ring < Math.max(1, Math.floor(width / 45)); ring++) {
+        const ringX = left + 16 + ring * 31;
+        ctx.beginPath();
+        ctx.ellipse(ringX, y + 22, 3, 5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     }));
   }
 
   function drawPlayer() {
-    const y = screenRow(playerDepth) * TILE;
-    const centerX = playerX * TILE + TILE / 2;
-    ctx.fillStyle = "rgba(0,0,0,.24)";
+    const visual = playerVisual();
+    const y = screenRow(visual.depth) * TILE;
+    const centerX = visual.x * TILE + TILE / 2;
+    const hopHeight = visual.hop * 15 + Math.sin(gameTime * 3.2) * 1.2;
+    const bodyY = y + 6 - hopHeight;
+    ctx.fillStyle = "rgba(0,0,0,.25)";
     ctx.beginPath();
-    ctx.ellipse(centerX, y + 31, 12, 4, 0, 0, Math.PI * 2);
+    ctx.ellipse(centerX, y + 34, 13 - visual.hop * 3, 4, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = "#e9e3cb";
-    roundedRect(centerX - 11, y + 8, 22, 23, 8);
+    ctx.save();
+    ctx.translate(centerX, bodyY + 17);
+    ctx.rotate(Math.sin(visual.progress * Math.PI) * -0.07);
+    ctx.fillStyle = "#f3ead4";
+    ctx.beginPath(); ctx.ellipse(0, 2, 11, 13, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#fff8e9";
+    ctx.beginPath(); ctx.ellipse(-1, -3, 8, 10, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#e5aa66";
+    roundedRect(-8, 12, 7, 5, 2);
+    roundedRect(2, 12, 7, 5, 2);
+    ctx.fillStyle = "#d7d0bc";
+    ctx.beginPath(); ctx.ellipse(-8, 1, 4, 5, -0.4, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = "#d98d51";
-    roundedRect(centerX - 9, y + 25, 7, 5, 2);
-    roundedRect(centerX + 2, y + 25, 7, 5, 2);
-    ctx.fillStyle = "#252a22";
-    ctx.beginPath();
-    ctx.arc(centerX + 4, y + 16, 2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#d98d51";
-    ctx.beginPath();
-    ctx.moveTo(centerX + 10, y + 20);
-    ctx.lineTo(centerX + 17, y + 23);
-    ctx.lineTo(centerX + 10, y + 25);
-    ctx.fill();
+    ctx.beginPath(); ctx.moveTo(7, -2); ctx.lineTo(15, 1); ctx.lineTo(7, 4); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#d96f68";
+    ctx.beginPath(); ctx.arc(-2, -13, 3.2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(2, -12, 2.4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#273027";
+    ctx.beginPath(); ctx.arc(4, -5, 1.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "rgba(228,135,118,.55)";
+    ctx.beginPath(); ctx.arc(7, 1, 2, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
   }
 
   function drawOverlay(title, subtitle) {
@@ -497,13 +656,18 @@ setLanguage("de");
   }
 
   function draw() {
-    ctx.fillStyle = "#233e2e";
+    const background = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+    background.addColorStop(0, "#294835");
+    background.addColorStop(1, "#172b20");
+    ctx.fillStyle = background;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    const top = cameraStart();
-    for (let screenY = 0; screenY < ROWS; screenY++) {
-      const depth = top + (ROWS - 1 - screenY);
-      drawLane(laneAt(depth), screenY);
+    const top = Math.floor(cameraStart());
+    for (let depth = top; depth <= top + ROWS; depth++) {
+      const row = screenRow(depth);
+      if (row < -1 || row > ROWS) continue;
+      drawLane(laneAt(depth), row);
     }
+    drawParticles();
     drawPlayer();
     if (state === "ready") drawOverlay("Road Hopper", t("startHint"));
     if (state === "paused") drawOverlay(t("paused"), t("startHint"));
@@ -514,6 +678,7 @@ setLanguage("de");
     if (state !== "running") return;
     state = "over";
     cancelAnimationFrame(frame);
+    playSfx("crash");
     updateStatus();
     draw();
   }
@@ -534,13 +699,33 @@ setLanguage("de");
   function move(direction) {
     if (state !== "running") return;
     const now = performance.now();
-    if (now - lastMove < 85) return;
-    lastMove = now;
+    if (now - lastMove < 255) return;
+    if (moveAnimation.started && now - moveAnimation.started < moveAnimation.duration) return;
+
+    const currentVisual = playerVisual();
+    const oldX = playerX;
+    const oldDepth = playerDepth;
     if (direction === "left") playerX = Math.max(0, playerX - 1);
     if (direction === "right") playerX = Math.min(COLS - 1, playerX + 1);
     if (direction === "up") playerDepth += 1;
     if (direction === "down") playerDepth = Math.max(0, playerDepth - 1);
+    if (oldX === playerX && oldDepth === playerDepth) return;
+
+    visualOffsetX = 0;
+    moveAnimation = {
+      fromX: currentVisual.x,
+      toX: playerX,
+      fromDepth: currentVisual.depth,
+      toDepth: playerDepth,
+      started: now,
+      duration: 245
+    };
+    lastMove = now;
+    addHopParticles(oldX, oldDepth);
+    playSfx("hop");
     laneAt(playerDepth);
+    cameraTarget = Math.max(0, playerDepth - 6);
+
     if (playerDepth > furthest) {
       furthest = playerDepth;
       score = furthest;
@@ -555,8 +740,11 @@ setLanguage("de");
   }
 
   function update(delta) {
-    const top = cameraStart();
-    for (let depth = top; depth < top + ROWS; depth++) {
+    gameTime += delta;
+    const cameraEase = Math.min(1, delta * 4.2);
+    cameraY += (cameraTarget - cameraY) * cameraEase;
+    const top = Math.floor(cameraStart());
+    for (let depth = top; depth <= top + ROWS; depth++) {
       const lane = laneAt(depth);
       if (lane.type === "grass") continue;
       for (const object of lane.objects) {
@@ -568,9 +756,12 @@ setLanguage("de");
 
     const playerLane = laneAt(playerDepth);
     if (playerLane.type === "water") {
-      playerX += playerLane.direction * playerLane.speed * delta;
+      const carry = playerLane.direction * playerLane.speed * delta;
+      playerX += carry;
+      visualOffsetX += carry;
       if (playerX < -0.35 || playerX > COLS - 0.65 || !logAt(playerX, playerLane)) { finish(); return; }
     }
+    updateParticles(delta);
     if (!checkPlayerLane()) return;
   }
 
@@ -587,6 +778,7 @@ setLanguage("de");
     if (state === "over" || state === "ready") reset();
     state = "running";
     lastTime = 0;
+    playSfx("start");
     updateStatus();
     frame = requestAnimationFrame(loop);
   }
@@ -621,6 +813,12 @@ setLanguage("de");
   });
   document.getElementById("roadStart").addEventListener("click", start);
   document.getElementById("roadPause").addEventListener("click", pause);
+  document.getElementById("roadSoundToggle").addEventListener("click", () => {
+    soundEnabled = !soundEnabled;
+    updateSoundButton();
+    if (soundEnabled) playSfx("start");
+  });
+  updateSoundButton();
   document.getElementById("roadRestart").addEventListener("click", () => {
     reset();
     start();
@@ -645,6 +843,9 @@ setLanguage("de");
       state === "running" ? pause() : start();
     }
   });
-  document.getElementById("languageToggle").addEventListener("click", updateStatus);
+  document.getElementById("languageToggle").addEventListener("click", () => {
+    updateStatus();
+    updateSoundButton();
+  });
   reset();
 })();
