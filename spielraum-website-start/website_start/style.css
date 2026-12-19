@@ -202,3 +202,114 @@ footer { max-width: 1104px; margin: auto; padding: 22px 28px 30px; display: flex
   .snake-action,
   .road-controls .snake-action { min-height: 44px; touch-action: manipulation; }
 }
+
+
+/* Correct directional-pad layout: up is centered above down (W above S). */
+.dpad, .road-dpad {
+  display: grid;
+  grid-template-columns: repeat(3, 48px);
+  grid-template-rows: 46px 46px;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  width: auto;
+  margin: 18px auto 4px;
+}
+.dpad > button, .road-dpad > button {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: center;
+  align-self: center;
+  display: block;
+  margin: 0;
+}
+.dpad div, .road-dpad div {
+  grid-column: 1 / 4;
+  grid-row: 2;
+  display: grid;
+  grid-template-columns: repeat(3, 48px);
+  justify-content: center;
+  gap: 7px;
+  width: auto;
+  margin: 0;
+}
+.dpad button, .road-dpad button {
+  width: 48px;
+  min-width: 48px;
+  height: 46px;
+  min-height: 46px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+@media (pointer: coarse) {
+  .dpad, .road-dpad { display: grid; }
+}
+
+/* Fullscreen / immersive game mode */
+body.game-immersive {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+}
+.play-section.game-fullscreen,
+.play-section:fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  margin: 0;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  overflow: auto;
+  overscroll-behavior: none;
+  touch-action: none;
+  background: var(--bg);
+  box-sizing: border-box;
+}
+.play-section.game-fullscreen .play-heading,
+.play-section:fullscreen .play-heading {
+  max-width: 680px;
+  margin: 0 auto 12px;
+}
+.play-section.game-fullscreen .snake-shell,
+.play-section.game-fullscreen .road-shell,
+.play-section:fullscreen .snake-shell,
+.play-section:fullscreen .road-shell {
+  width: min(100%, 680px);
+  padding: 12px;
+  margin: 0 auto;
+}
+.play-section.game-fullscreen #snakeCanvas,
+.play-section.game-fullscreen #roadCanvas,
+.play-section:fullscreen #snakeCanvas,
+.play-section:fullscreen #roadCanvas {
+  width: min(100%, 520px, 56dvh);
+  max-height: 56dvh;
+  height: auto;
+  object-fit: contain;
+}
+.play-section.game-fullscreen .controls-hint,
+.play-section:fullscreen .controls-hint {
+  margin-top: 8px;
+}
+.play-section.game-fullscreen .dpad,
+.play-section.game-fullscreen .road-dpad,
+.play-section:fullscreen .dpad,
+.play-section:fullscreen .road-dpad {
+  margin-top: 10px;
+}
+.fullscreen-action[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
