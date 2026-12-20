@@ -228,7 +228,8 @@
       title.textContent = score.username;
       const meta = document.createElement("p");
       meta.className = "account-meta";
-      meta.textContent = gameLabel(score.gameId) + " · Highscore: " +
+      meta.textContent = gameLabel(score.gameId) + " · " +
+        (score.gameId === "memory-match" ? "Züge: " : "Highscore: ") +
         Number(score.score).toLocaleString("de-DE");
       const date = document.createElement("p");
       date.className = "account-meta";
