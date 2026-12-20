@@ -68,3 +68,12 @@ The browser submits the completed score to the API, which validates its format, 
 ## Games ranked by fewest moves
 
 Memory Match and Laser Logic store the number of moves and rank the lowest result first. Other games use higher-is-better scoring by default.
+
+
+## Laser Logic: separate hint categories
+
+Laser Logic submits each completed run to exactly one of two independent IDs:
+- `laser-logic-no-hints`: runs completed without using any hint.
+- `laser-logic-hints`: runs completed after using at least one hint.
+
+Both leaderboards rank the lowest move count first. Each account keeps one personal best per category.
