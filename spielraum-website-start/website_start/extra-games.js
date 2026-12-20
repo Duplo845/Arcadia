@@ -139,6 +139,11 @@
         if(this.hintLeaderboard)window.ArcadiaScores.mount(this.hintLeaderboard);
       }
       try { this.best=Number(localStorage.getItem(this.bestStorageKey)||0); } catch(_){}
+      this.personalScoresHandler=event=>this.applyPersonalScores(event.detail&&event.detail.scores);
+      window.addEventListener("arcadia:personal-scores-updated",this.personalScoresHandler);
+      if(window.ArcadiaScores&&window.ArcadiaScores.getPersonalScores()){
+        this.applyPersonalScores(window.ArcadiaScores.getPersonalScores());
+      }
       this.reset();
       this.updateLanguage();
       document.getElementById("languageToggle").addEventListener("click",()=>this.updateLanguage());
@@ -265,6 +270,24 @@
       this.updateScoreDisplay();
       this.updateLaserHintButton();
       this.draw();
+    }
+
+    applyPersonalScores(scores) {
+      if(!scores||typeof scores!=="object")return;
+      const gameIds=this.id==="laser-logic"
+        ? ["laser-logic-no-hints","laser-logic-hints"]
+        : [this.id];
+      const values=gameIds.map(id=>Number(scores[id])).filter(value=>Number.isSafeInteger(value)&&value>0);
+      const lowerIsBetter=this.id==="memory-match"||this.id==="laser-logic";
+      const serverBest=values.length
+        ? (lowerIsBetter?Math.min(...values):Math.max(...values))
+        : 0;
+      this.best=serverBest;
+      this.bestNode.textContent=serverBest.toLocaleString("de-DE");
+      try{
+        if(serverBest>0)localStorage.setItem(this.bestStorageKey,String(serverBest));
+        else localStorage.removeItem(this.bestStorageKey);
+      }catch(_){}
     }
 
     updateScoreDisplay() { this.scoreNode.textContent=this.score.toLocaleString("de-DE"); }
