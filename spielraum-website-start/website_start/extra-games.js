@@ -657,7 +657,7 @@
       if(this.id==="asteroid-drift" && key===" ") this.fireAsteroid();
       if(this.id==="simon-sequence" && /^[1-4]$/.test(key)) this.simonPick(Number(key)-1);
       if(this.id==="reaction-rush" && key===" ") this.reactionClick();
-      
+
       if(this.id==="lunar-lander"){if(key==="arrowleft"||key==="a")this.data.ship.angle=-.48;if(key==="arrowright"||key==="d")this.data.ship.angle=.48;}
       if(this.id==="rail-switch"&&!e.repeat){if(key==="arrowleft"||key==="a")this.setRailLane(this.data.lane-1);if(key==="arrowright"||key==="d")this.setRailLane(this.data.lane+1);}
       if(this.id==="orbit-courier"&&!e.repeat){if(key==="arrowup"||key==="w")this.data.lane=clamp(this.data.lane-1,0,2);if(key==="arrowdown"||key==="s")this.data.lane=clamp(this.data.lane+1,0,2);}
