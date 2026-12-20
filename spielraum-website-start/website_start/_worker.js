@@ -87,17 +87,29 @@ async function sha256Hex(value) {
   return [...digest].map(byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
-async function deriveSecret(secret, saltBase64) {
+async function deriveSecret(secret, saltBase64, diagnostic = null, label = "secret") {
+  if (diagnostic) diagnostic.substage = label + "_decode_salt";
   const salt = fromBase64url(saltBase64);
+
+  if (diagnostic) diagnostic.substage = label + "_import_key";
+  // Cloudflare Workers' Web Crypto importKey expects an algorithm object.
   const material = await crypto.subtle.importKey(
-    "raw", encoder.encode(secret), "PBKDF2", false, ["deriveBits"]
+    "raw",
+    encoder.encode(secret),
+    { name: "PBKDF2" },
+    false,
+    ["deriveBits"]
   );
+
+  if (diagnostic) diagnostic.substage = label + "_derive_bits";
   const bits = await crypto.subtle.deriveBits({
     name: "PBKDF2",
     salt,
     iterations: PASSWORD_ITERATIONS,
     hash: "SHA-256"
   }, material, 256);
+
+  if (diagnostic) diagnostic.substage = label + "_complete";
   return base64url(new Uint8Array(bits));
 }
 
@@ -241,14 +253,14 @@ async function handleAuth(request, env, diagnostic) {
     const recoveryCode = randomToken(24);
     const recoverySalt = randomToken(16);
     diagnostic.stage = "register_recovery_hash";
-    const recoveryHash = await deriveSecret(recoveryCode, recoverySalt);
+    const recoveryHash = await deriveSecret(recoveryCode, recoverySalt, diagnostic, "register_recovery");
     let passwordSalt = null;
     let passwordHash = null;
 
     if (password) {
       passwordSalt = randomToken(16);
       diagnostic.stage = "register_password_hash";
-      passwordHash = await deriveSecret(password, passwordSalt);
+      passwordHash = await deriveSecret(password, passwordSalt, diagnostic, "register_password");
     }
 
     try {
@@ -299,11 +311,11 @@ async function handleAuth(request, env, diagnostic) {
     if (user) {
       diagnostic.stage = "login_verify_password";
       if (user.password_hash && user.password_salt) {
-        const candidate = await deriveSecret(credential, user.password_salt);
+        const candidate = await deriveSecret(credential, user.password_salt, diagnostic, "login_password");
         valid = constantTimeEqual(candidate, user.password_hash);
       }
       if (!valid && user.recovery_salt && user.recovery_hash) {
-        const recoveryCandidate = await deriveSecret(credential, user.recovery_salt);
+        const recoveryCandidate = await deriveSecret(credential, user.recovery_salt, diagnostic, "login_recovery");
         valid = constantTimeEqual(recoveryCandidate, user.recovery_hash);
       }
     }
@@ -342,6 +354,7 @@ export default {
         console.error("Arcadia auth failure", {
           reference,
           stage: diagnostic.stage,
+          substage: diagnostic.substage || "not_started",
           name: error && error.name ? error.name : "Error",
           message: error && error.message ? error.message : String(error),
           stack: error && error.stack ? error.stack : ""
@@ -351,7 +364,8 @@ export default {
           code: "internal_error",
           reference,
           stage: diagnostic.stage,
-          message: "Der Kontodienst ist gerade nicht verfügbar. Fehler-ID: " + reference + " (Schritt: " + diagnostic.stage + ")"
+          substage: diagnostic.substage || "not_started",
+          message: "Der Kontodienst ist gerade nicht verfügbar. Fehler-ID: " + reference + " (Schritt: " + diagnostic.stage + ", Teil: " + (diagnostic.substage || "not_started") + ")"
         }, 500);
       }
     }
