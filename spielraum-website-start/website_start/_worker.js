@@ -1,0 +1,272 @@
+const SESSION_COOKIE = "arcadia_session";
+const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
+const PASSWORD_ITERATIONS = 210000;
+const encoder = new TextEncoder();
+
+function json(data, status = 200, headers = {}) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      ...headers
+    }
+  });
+}
+
+function base64url(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+}
+
+function fromBase64url(value) {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
+  const binary = atob(padded);
+  return Uint8Array.from(binary, char => char.charCodeAt(0));
+}
+
+function randomToken(bytes = 32) {
+  return base64url(crypto.getRandomValues(new Uint8Array(bytes)));
+}
+
+async function sha256Hex(value) {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(value)));
+  return [...digest].map(byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function deriveSecret(secret, saltBase64) {
+  const salt = fromBase64url(saltBase64);
+  const material = await crypto.subtle.importKey(
+    "raw", encoder.encode(secret), "PBKDF2", false, ["deriveBits"]
+  );
+  const bits = await crypto.subtle.deriveBits({
+    name: "PBKDF2",
+    salt,
+    iterations: PASSWORD_ITERATIONS,
+    hash: "SHA-256"
+  }, material, 256);
+  return base64url(new Uint8Array(bits));
+}
+
+function constantTimeEqual(left, right) {
+  if (typeof left !== "string" || typeof right !== "string" || left.length !== right.length) return false;
+  let diff = 0;
+  for (let i = 0; i < left.length; i++) diff |= left.charCodeAt(i) ^ right.charCodeAt(i);
+  return diff === 0;
+}
+
+function readCookie(request, name) {
+  const cookie = request.headers.get("Cookie") || "";
+  for (const part of cookie.split(";")) {
+    const [key, ...value] = part.trim().split("=");
+    if (key === name) return value.join("=");
+  }
+  return null;
+}
+
+function sessionCookie(value, maxAge = SESSION_TTL_SECONDS) {
+  return `${SESSION_COOKIE}=${value}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${maxAge}`;
+}
+
+function originAllowed(request) {
+  const origin = request.headers.get("Origin");
+  if (!origin) return true;
+  try {
+    return new URL(origin).origin === new URL(request.url).origin;
+  } catch {
+    return false;
+  }
+}
+
+async function parseBody(request) {
+  const length = Number(request.headers.get("Content-Length") || 0);
+  if (length > 4096) throw new Error("BODY_TOO_LARGE");
+  return request.json();
+}
+
+async function rateLimit(db, request, action, limit, windowSeconds) {
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  const ipHash = await sha256Hex(ip);
+  const now = Math.floor(Date.now() / 1000);
+  const recent = await db.prepare(
+    "SELECT COUNT(*) AS total FROM auth_attempts WHERE ip_hash = ?1 AND action = ?2 AND attempted_at > ?3"
+  ).bind(ipHash, action, now - windowSeconds).first();
+
+  await db.prepare(
+    "INSERT INTO auth_attempts (ip_hash, action, attempted_at) VALUES (?1, ?2, ?3)"
+  ).bind(ipHash, action, now).run();
+
+  if (now % 97 < 2) {
+    await db.prepare("DELETE FROM auth_attempts WHERE attempted_at < ?1")
+      .bind(now - 86400).run();
+  }
+  return Number(recent?.total || 0) < limit;
+}
+
+async function createSession(db, userId) {
+  const token = randomToken(32);
+  const tokenHash = await sha256Hex(token);
+  const now = Math.floor(Date.now() / 1000);
+  const expiresAt = now + SESSION_TTL_SECONDS;
+
+  await db.prepare(
+    "INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?1, ?2, ?3, ?4)"
+  ).bind(tokenHash, userId, now, expiresAt).run();
+
+  await db.prepare("DELETE FROM sessions WHERE expires_at <= ?1").bind(now).run();
+  return token;
+}
+
+async function currentUser(request, db) {
+  const token = readCookie(request, SESSION_COOKIE);
+  if (!token || token.length > 100) return null;
+  const tokenHash = await sha256Hex(token);
+  const now = Math.floor(Date.now() / 1000);
+  return db.prepare(
+    "SELECT users.id, users.username FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.token_hash = ?1 AND sessions.expires_at > ?2"
+  ).bind(tokenHash, now).first();
+}
+
+async function handleAuth(request, env) {
+  if (!env.DB) return json({
+    ok: false,
+    code: "database_not_configured",
+    message: "Die Arcadia-Kontodatenbank ist noch nicht verbunden."
+  }, 503);
+
+  const db = env.DB;
+  const url = new URL(request.url);
+  const path = url.pathname;
+
+  if (request.method === "POST" && !originAllowed(request)) {
+    return json({ ok: false, message: "Ungültige Anfrage." }, 403);
+  }
+
+  if (path === "/api/auth/me" && request.method === "GET") {
+    const user = await currentUser(request, db);
+    return user
+      ? json({ ok: true, user: { username: user.username } })
+      : json({ ok: false, user: null }, 200, { "Set-Cookie": sessionCookie("", 0) });
+  }
+
+  if (path === "/api/auth/register" && request.method === "POST") {
+    if (!await rateLimit(db, request, "register", 8, 3600)) {
+      return json({ ok: false, message: "Zu viele Registrierungen von diesem Anschluss. Bitte später erneut versuchen." }, 429);
+    }
+    let body;
+    try { body = await parseBody(request); } catch {
+      return json({ ok: false, message: "Ungültige Anfrage." }, 400);
+    }
+
+    const username = typeof body.username === "string" ? body.username.trim() : "";
+    const normalized = username.toLowerCase();
+    const password = typeof body.password === "string" ? body.password : "";
+    if (!/^[A-Za-z0-9_-]{3,20}$/.test(username)) {
+      return json({ ok: false, message: "Benutzername: 3–20 Zeichen, nur Buchstaben, Zahlen, _ und -." }, 400);
+    }
+    if (password && (password.length < 8 || password.length > 128)) {
+      return json({ ok: false, message: "Das Passwort muss 8–128 Zeichen lang sein." }, 400);
+    }
+
+    const id = crypto.randomUUID();
+    const now = Math.floor(Date.now() / 1000);
+    const recoveryCode = randomToken(24);
+    const recoverySalt = randomToken(16);
+    const recoveryHash = await deriveSecret(recoveryCode, recoverySalt);
+    let passwordSalt = null;
+    let passwordHash = null;
+
+    if (password) {
+      passwordSalt = randomToken(16);
+      passwordHash = await deriveSecret(password, passwordSalt);
+    }
+
+    try {
+      await db.prepare(
+        "INSERT INTO users (id, username, username_norm, password_salt, password_hash, recovery_salt, recovery_hash, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)"
+      ).bind(id, username, normalized, passwordSalt, passwordHash, recoverySalt, recoveryHash, now).run();
+    } catch (error) {
+      const existing = await db.prepare("SELECT id FROM users WHERE username_norm = ?1").bind(normalized).first();
+      if (existing) return json({ ok: false, message: "Dieser Benutzername ist bereits vergeben." }, 409);
+      throw error;
+    }
+
+    const token = await createSession(db, id);
+    return json({
+      ok: true,
+      user: { username },
+      recoveryCode,
+      message: "Konto erstellt."
+    }, 201, { "Set-Cookie": sessionCookie(token) });
+  }
+
+  if (path === "/api/auth/login" && request.method === "POST") {
+    if (!await rateLimit(db, request, "login", 30, 900)) {
+      return json({ ok: false, message: "Zu viele Anmeldeversuche. Bitte 15 Minuten warten." }, 429);
+    }
+    let body;
+    try { body = await parseBody(request); } catch {
+      return json({ ok: false, message: "Ungültige Anfrage." }, 400);
+    }
+
+    const username = typeof body.username === "string" ? body.username.trim() : "";
+    const credential = typeof body.credential === "string" ? body.credential : "";
+    if (!/^[A-Za-z0-9_-]{3,20}$/.test(username) || !credential || credential.length > 160) {
+      return json({ ok: false, message: "Benutzername oder Anmeldenachweis ist falsch." }, 401);
+    }
+
+    const user = await db.prepare(
+      "SELECT id, username, password_salt, password_hash, recovery_salt, recovery_hash FROM users WHERE username_norm = ?1"
+    ).bind(username.toLowerCase()).first();
+
+    let valid = false;
+    if (user) {
+      if (user.password_hash && user.password_salt) {
+        const candidate = await deriveSecret(credential, user.password_salt);
+        valid = constantTimeEqual(candidate, user.password_hash);
+      }
+      if (!valid && user.recovery_salt && user.recovery_hash) {
+        const recoveryCandidate = await deriveSecret(credential, user.recovery_salt);
+        valid = constantTimeEqual(recoveryCandidate, user.recovery_hash);
+      }
+    }
+
+    if (!valid) return json({ ok: false, message: "Benutzername oder Anmeldenachweis ist falsch." }, 401);
+    const token = await createSession(db, user.id);
+    return json({ ok: true, user: { username: user.username } }, 200, {
+      "Set-Cookie": sessionCookie(token)
+    });
+  }
+
+  if (path === "/api/auth/logout" && request.method === "POST") {
+    const token = readCookie(request, SESSION_COOKIE);
+    if (token && token.length <= 100) {
+      const tokenHash = await sha256Hex(token);
+      await db.prepare("DELETE FROM sessions WHERE token_hash = ?1").bind(tokenHash).run();
+    }
+    return json({ ok: true }, 200, { "Set-Cookie": sessionCookie("", 0) });
+  }
+
+  return json({ ok: false, message: "API-Endpunkt nicht gefunden." }, 404);
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname.startsWith("/api/auth/")) {
+      try {
+        return await handleAuth(request, env);
+      } catch (error) {
+        return json({
+          ok: false,
+          message: "Der Kontodienst ist gerade nicht verfügbar."
+        }, 500);
+      }
+    }
+    if (env.ASSETS) return env.ASSETS.fetch(request);
+    return new Response("Arcadia assets binding is not configured.", { status: 503 });
+  }
+};
