@@ -90,18 +90,6 @@ async function ensureSchema(db) {
         ).bind(Math.floor(Date.now() / 1000))
       ]);
 
-      // Split known Laser Logic records into separate no-hint and hint-used leaderboards.
-      // Entries with unknown hint status are intentionally not assigned to either group.
-      await db.batch([
-        db.prepare(
-          "INSERT OR IGNORE INTO game_scores (game_id, user_id, best_score, updated_at, hint_used) SELECT CASE WHEN hint_used = 1 THEN 'laser-logic-hints' ELSE 'laser-logic-no-hints' END, user_id, best_score, updated_at, hint_used FROM game_scores WHERE game_id = 'laser-logic' AND hint_used IN (0, 1)"
-        ),
-        db.prepare("DELETE FROM game_scores WHERE game_id = 'laser-logic'"),
-        db.prepare(
-          "INSERT OR IGNORE INTO app_migrations (migration_id, applied_at) VALUES ('laser-logic-hint-leaderboards-v1', ?1)"
-        ).bind(Math.floor(Date.now() / 1000))
-      ]);
-
       // Add moderation columns to databases created before the admin panel existed.
       const userInfo = await db.prepare("PRAGMA table_info(users)").all();
       const columns = new Set((userInfo.results || []).map(column => column.name));
@@ -133,6 +121,19 @@ async function ensureSchema(db) {
           if (!nowPresent.has("hint_used")) throw error;
         }
       }
+
+      // Split known Laser Logic records into separate no-hint and hint-used leaderboards.
+      // Entries with unknown hint status are intentionally not assigned to either group.
+      await db.batch([
+        db.prepare(
+          "INSERT OR IGNORE INTO game_scores (game_id, user_id, best_score, updated_at, hint_used) SELECT CASE WHEN hint_used = 1 THEN 'laser-logic-hints' ELSE 'laser-logic-no-hints' END, user_id, best_score, updated_at, hint_used FROM game_scores WHERE game_id = 'laser-logic' AND hint_used IN (0, 1)"
+        ),
+        db.prepare("DELETE FROM game_scores WHERE game_id = 'laser-logic'"),
+        db.prepare(
+          "INSERT OR IGNORE INTO app_migrations (migration_id, applied_at) VALUES ('laser-logic-hint-leaderboards-v1', ?1)"
+        ).bind(Math.floor(Date.now() / 1000))
+      ]);
+
       schemaReady = true;
     })();
   }
@@ -326,7 +327,7 @@ async function handleAuth(request, env, diagnostic) {
     }
     const gameId = typeof body.gameId === "string" ? body.gameId : "";
     const score = body.score;
-    const hintUsed = gameId==="laser-logic"?body.hintUsed:false;
+    const hintUsed = gameId==="laser-logic"?body.hintUsed:gameId==="laser-logic-hints";
     if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(gameId) ||
         !Number.isSafeInteger(score) || score < 0 || score > 1000000000 ||
         (gameId==="laser-logic"&&typeof hintUsed!=="boolean")) {
@@ -347,7 +348,7 @@ async function handleAuth(request, env, diagnostic) {
 
     diagnostic.stage = "leaderboard_submit_upsert";
     await db.prepare(
-      "INSERT INTO game_scores (game_id, user_id, best_score, updated_at, hint_used) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(game_id, user_id) DO UPDATE SET best_score = CASE WHEN (excluded.game_id IN ('memory-match','laser-logic') AND excluded.best_score < game_scores.best_score) OR (excluded.game_id NOT IN ('memory-match','laser-logic') AND excluded.best_score > game_scores.best_score) OR (excluded.game_id = 'laser-logic' AND excluded.best_score = game_scores.best_score AND excluded.hint_used = 0 AND game_scores.hint_used != 0) THEN excluded.best_score ELSE game_scores.best_score END, updated_at = CASE WHEN (excluded.game_id IN ('memory-match','laser-logic') AND excluded.best_score < game_scores.best_score) OR (excluded.game_id NOT IN ('memory-match','laser-logic') AND excluded.best_score > game_scores.best_score) OR (excluded.game_id = 'laser-logic' AND excluded.best_score = game_scores.best_score AND excluded.hint_used = 0 AND game_scores.hint_used != 0) THEN excluded.updated_at ELSE game_scores.updated_at END, hint_used = CASE WHEN (excluded.game_id IN ('memory-match','laser-logic') AND excluded.best_score < game_scores.best_score) OR (excluded.game_id NOT IN ('memory-match','laser-logic') AND excluded.best_score > game_scores.best_score) OR (excluded.game_id = 'laser-logic' AND excluded.best_score = game_scores.best_score AND excluded.hint_used = 0 AND game_scores.hint_used != 0) THEN excluded.hint_used ELSE game_scores.hint_used END"
+      "INSERT INTO game_scores (game_id, user_id, best_score, updated_at, hint_used) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(game_id, user_id) DO UPDATE SET best_score = CASE WHEN (excluded.game_id IN ('memory-match','laser-logic','laser-logic-no-hints','laser-logic-hints') AND excluded.best_score < game_scores.best_score) OR (excluded.game_id NOT IN ('memory-match','laser-logic','laser-logic-no-hints','laser-logic-hints') AND excluded.best_score > game_scores.best_score) OR (excluded.game_id = 'laser-logic' AND excluded.best_score = game_scores.best_score AND excluded.hint_used = 0 AND game_scores.hint_used != 0) THEN excluded.best_score ELSE game_scores.best_score END, updated_at = CASE WHEN (excluded.game_id IN ('memory-match','laser-logic','laser-logic-no-hints','laser-logic-hints') AND excluded.best_score < game_scores.best_score) OR (excluded.game_id NOT IN ('memory-match','laser-logic','laser-logic-no-hints','laser-logic-hints') AND excluded.best_score > game_scores.best_score) OR (excluded.game_id = 'laser-logic' AND excluded.best_score = game_scores.best_score AND excluded.hint_used = 0 AND game_scores.hint_used != 0) THEN excluded.updated_at ELSE game_scores.updated_at END, hint_used = CASE WHEN (excluded.game_id IN ('memory-match','laser-logic','laser-logic-no-hints','laser-logic-hints') AND excluded.best_score < game_scores.best_score) OR (excluded.game_id NOT IN ('memory-match','laser-logic','laser-logic-no-hints','laser-logic-hints') AND excluded.best_score > game_scores.best_score) OR (excluded.game_id = 'laser-logic' AND excluded.best_score = game_scores.best_score AND excluded.hint_used = 0 AND game_scores.hint_used != 0) THEN excluded.hint_used ELSE game_scores.hint_used END"
     ).bind(gameId, user.id, score, now, hintUsed?1:0).run();
 
     diagnostic.stage = "leaderboard_submit_result";
