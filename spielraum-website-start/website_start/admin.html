@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="Arcadia Kontoverwaltung">
+  <title>Arcadia · Administration</title>
+  <link rel="stylesheet" href="admin.css">
+  <script src="admin.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Zur Arcadia-Startseite"><span class="brand-mark">A</span><span>Arcadia</span></a>
+    <div class="topbar-actions">
+      <span class="admin-label">Administration</span>
+      <button class="secondary-button" id="logoutButton" type="button">Abmelden</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-heading">
+      <p class="eyebrow">ARCADIA · INTERN</p>
+      <h1>Kontoverwaltung</h1>
+      <p>Alle registrierten Konten verwalten. Gesperrte Konten können sich nicht mehr anmelden.</p>
+    </section>
+
+    <section class="stats" aria-label="Kontenübersicht">
+      <article class="stat-card"><span>Konten insgesamt</span><strong id="totalCount">–</strong></article>
+      <article class="stat-card"><span>Aktiv</span><strong id="activeCount">–</strong></article>
+      <article class="stat-card"><span>Gesperrt</span><strong id="bannedCount">–</strong></article>
+    </section>
+
+    <section class="accounts-section">
+      <div class="section-heading">
+        <div><p class="eyebrow">ÜBERSICHT</p><h2>Konten</h2></div>
+        <button class="secondary-button" id="refreshButton" type="button">Aktualisieren</button>
+      </div>
+
+      <label class="search-field">
+        <span aria-hidden="true">⌕</span>
+        <input id="searchInput" type="search" placeholder="Nach Benutzername suchen…" autocomplete="off">
+      </label>
+
+      <p class="status-message" id="statusMessage" role="status" aria-live="polite">Konten werden geladen …</p>
+      <div class="account-list" id="accountList" aria-live="polite"></div>
+      <p class="empty-state" id="emptyState" hidden>Keine Konten gefunden.</p>
+    </section>
+  </main>
+
+  <footer><span>Arcadia Administration</span><a href="/">Zurück zu Arcadia</a></footer>
+</body>
+</html>
