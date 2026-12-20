@@ -240,14 +240,14 @@
     if (!code) return;
     try {
       await navigator.clipboard.writeText(code);
-      setNotice(t("copied"));
+      copyRecoveryButton.textContent = t("copied");
     } catch (_) {
       const range = document.createRange();
       range.selectNodeContents(recoveryCodeElement);
       const selection = window.getSelection();
       selection.removeAllRanges();
       selection.addRange(range);
-      setNotice(t("copied"));
+      copyRecoveryButton.textContent = t("copied");
     }
   }
 
