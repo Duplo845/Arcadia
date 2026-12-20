@@ -269,6 +269,11 @@ async function handleAuth(request, env, diagnostic) {
     }
 
     const now = Math.floor(Date.now() / 1000);
+    const previous = await db.prepare(
+      "SELECT best_score FROM game_scores WHERE game_id = ?1 AND user_id = ?2"
+    ).bind(gameId, user.id).first();
+    const improved = !previous || score > previous.best_score;
+
     diagnostic.stage = "leaderboard_submit_upsert";
     await db.prepare(
       "INSERT INTO game_scores (game_id, user_id, best_score, updated_at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(game_id, user_id) DO UPDATE SET best_score = CASE WHEN excluded.best_score > game_scores.best_score THEN excluded.best_score ELSE game_scores.best_score END, updated_at = CASE WHEN excluded.best_score > game_scores.best_score THEN excluded.updated_at ELSE game_scores.updated_at END"
@@ -282,7 +287,7 @@ async function handleAuth(request, env, diagnostic) {
       ok: true,
       gameId,
       bestScore: personal ? personal.best_score : score,
-      improved: Boolean(personal && personal.best_score === score)
+      improved
     });
   }
 
@@ -377,6 +382,7 @@ async function handleAuth(request, env, diagnostic) {
       diagnostic.stage = "admin_delete_account";
       await db.batch([
         db.prepare("DELETE FROM sessions WHERE user_id = ?1").bind(userId),
+        db.prepare("DELETE FROM game_scores WHERE user_id = ?1").bind(userId),
         db.prepare("DELETE FROM users WHERE id = ?1").bind(userId)
       ]);
       return json({ ok: true });
