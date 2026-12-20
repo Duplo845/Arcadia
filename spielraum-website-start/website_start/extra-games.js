@@ -20,7 +20,7 @@
     { id:"reaction-rush", name:"Reaction Rush", hint:"Warte auf GRÜN und klicke so schnell wie möglich. Nicht zu früh!", hintEn:"Wait for GREEN and click as fast as possible. Not too early!", category:"puzzle" },
     { id:"laser-logic", name:"Laser Logic", hint:"Klicke ein Feld: Es schaltet sich selbst und seine direkten Nachbarn um. Ziel: alle Felder ausschalten. Der Hinweis-Button zeigt einen Lösungszug.", hintEn:"Click a tile: it toggles itself and its direct neighbors. Goal: turn every light off. The Hint button reveals a valid move.", category:"puzzle" },
     { id:"lunar-lander", name:"Lunar Lander", hint:"Halte Schub, balanciere seitlich und lande sanft auf der Plattform. Pfeile/WASD oder Touch.", hintEn:"Use thrust and balance sideways to land gently on the pad. Arrows/WASD or touch.", category:"arcade" },
-    { id:"tidal-sorter", name:"Tidal Sorter", hint:"Bewege den Fangkorb mit A/D oder ←/→. Sammle nur die oben markierte Farbe. Verpasste Kugeln zählen nur dann als Fehler, wenn sie gerade die Zielfarbe haben. Die Zielfarbe wechselt regelmäßig automatisch; mit Leertaste oder Tippen auf die Farbanzeige kannst du früher wechseln.", hintEn:"Move the catcher with A/D or ←/→. Collect only the color marked at the top. A missed orb counts as an error only while it matches the current target color. The target changes automatically; press Space or tap a color chip to switch early.", category:"arcade" },
+    { id:"tidal-sorter", name:"Tidal Sorter", hint:"Bewege den Fangkorb mit A/D oder ←/→. Sammle nur die oben markierte Farbe. Verpasste Kugeln zählen nur dann als Fehler, wenn sie gerade die Zielfarbe haben. Die Zielfarbe wechselt automatisch und kann nicht manuell geändert werden.", hintEn:"Move the catcher with A/D or ←/→. Collect only the color marked at the top. A missed orb counts as an error only while it matches the current target color. The target changes automatically and cannot be changed manually.", category:"arcade" },
     { id:"rail-switch", name:"Rail Switch", hint:"Weiche den Zügen auf drei Gleisen aus. Wechsle mit ←/→ oder A/D die Spur; auf Touch-Geräten direkt auf ein Gleis tippen.", hintEn:"Dodge trains on three tracks. Switch lanes with ←/→ or A/D; on touch devices, tap a track.", category:"arcade" },
     { id:"prism-maze", name:"Prism Maze", hint:"Leite den Laser vom Start zum Kristall. Drehe die Spiegel, um den Strahl umzulenken. Die Vorschau zeigt deinen aktuellen Weg.", hintEn:"Guide the laser from the source to the crystal. Rotate the mirrors to redirect the beam. The preview shows your current path.", category:"puzzle" },
     { id:"orbit-courier", name:"Orbit Courier", hint:"Sammle goldene Pakete auf drei Umlaufbahnen und weiche roten Minen aus. ←/→ bewegt dich um den Planeten, ↑/↓ wechselt die Umlaufbahn. Auf Touch-Geräten links/rechts tippen oder oben/unten tippen.", hintEn:"Collect golden parcels across three orbital lanes and avoid red mines. ←/→ moves around the planet; ↑/↓ switches orbit lanes. On touch devices, tap left/right to move and above/below to switch orbits.", category:"arcade" }
@@ -496,7 +496,7 @@
       if(this.id==="lunar-lander"){d.gravity=easy?65:hard?115:88;d.thrust=easy?150:hard?125:138;d.soundAt=0;}
       if(this.id==="tidal-sorter"){
         d.fallSpeed=easy?165:hard?270:215;d.spawnMin=easy?.66:hard?.29:.42;d.spawnMax=easy?1.02:hard?.52:.7;
-        d.maxMistakes=easy?6:hard?3:4;d.drift=easy?12:hard?48:30;d.colorInterval=easy?13:hard?5:8;d.colorTimer=d.colorInterval;d.spawn=rand(d.spawnMin,d.spawnMax);
+        d.maxMistakes=easy?6:hard?3:4;d.drift=easy?12:hard?48:30;d.colorInterval=easy?10:hard?3.8:6;d.colorTimer=d.colorInterval;d.spawn=rand(d.spawnMin,d.spawnMax);
       }
       if(this.id==="rail-switch"){
         d.speed=easy?185:hard?300:235;d.acceleration=easy?1.8:hard?4.8:3;d.spawnMin=easy?1.15:hard?.56:.78;d.spawnMax=easy?1.55:hard?.98:1.18;d.spawn=rand(d.spawnMin,d.spawnMax);
@@ -657,7 +657,7 @@
       if(this.id==="asteroid-drift" && key===" ") this.fireAsteroid();
       if(this.id==="simon-sequence" && /^[1-4]$/.test(key)) this.simonPick(Number(key)-1);
       if(this.id==="reaction-rush" && key===" ") this.reactionClick();
-      if(this.id==="tidal-sorter"&&key===" "&&!e.repeat){this.data.color=(this.data.color+1)%3;this.data.colorTimer=this.data.colorInterval;}
+      
       if(this.id==="lunar-lander"){if(key==="arrowleft"||key==="a")this.data.ship.angle=-.48;if(key==="arrowright"||key==="d")this.data.ship.angle=.48;}
       if(this.id==="rail-switch"&&!e.repeat){if(key==="arrowleft"||key==="a")this.setRailLane(this.data.lane-1);if(key==="arrowright"||key==="d")this.setRailLane(this.data.lane+1);}
       if(this.id==="orbit-courier"&&!e.repeat){if(key==="arrowup"||key==="w")this.data.lane=clamp(this.data.lane-1,0,2);if(key==="arrowdown"||key==="s")this.data.lane=clamp(this.data.lane+1,0,2);}
@@ -685,7 +685,7 @@
       else if(this.id==="sky-climber") this.data.player.x=p.x;
       else if(this.id==="orbit-guard") this.data.angle=p.x<W/2?this.data.angle-.28:this.data.angle+.28;
       else if(this.id==="lunar-lander") {this.data.ship.angle=clamp((p.x-360)/180,-.6,.6);if(p.x>480)this.data.touchThrust=true;}
-      else if(this.id==="tidal-sorter") {if(p.y<86){this.data.color=clamp(Math.floor((p.x-245)/88),0,2);this.data.colorTimer=this.data.colorInterval;}else this.data.basket=p.x;}
+      else if(this.id==="tidal-sorter") {if(p.y>=86)this.data.basket=p.x;}
       else if(this.id==="rail-switch") this.setRailLane(clamp(Math.floor((p.x-70)/180),0,2));
       else if(this.id==="prism-maze") this.prismPick(p);
       else if(this.id==="orbit-courier") {const dx=p.x-this.data.center.x,dy=p.y-this.data.center.y;if(Math.abs(dy)>58&&Math.abs(dy)>Math.abs(dx))this.data.lane=clamp(this.data.lane+(dy<0?-1:1),0,2);else this.data.angle=(this.data.angle+(dx<0?-.38:.38)+Math.PI*2)%(Math.PI*2);}
@@ -1273,7 +1273,7 @@
       const colors=d.colors,en=document.documentElement.lang==="en",names=en?["MINT","ROSE","GOLD"]:["MINT","ROSA","GOLD"];
       c.fillStyle="rgba(17,29,47,.82)";c.fillRect(16,14,688,66);c.strokeStyle="rgba(160,190,235,.22)";c.strokeRect(16,14,688,66);c.fillStyle="#dce7ff";c.font="700 12px system-ui";c.fillText(en?"CATCH THIS COLOR":"DIESE FARBE FANGEN",30,34);
       for(let i=0;i<3;i++){const x=245+i*88,active=i===d.color;c.fillStyle=active?"rgba(255,255,255,.14)":"rgba(255,255,255,.04)";c.fillRect(x,23,76,42);c.strokeStyle=active?colors[i]:"rgba(200,215,240,.12)";c.lineWidth=active?3:1;c.strokeRect(x,23,76,42);c.fillStyle=colors[i];c.beginPath();c.arc(x+17,44,8,0,Math.PI*2);c.fill();c.fillStyle=active?"#fff":"#aab8cf";c.font="700 11px system-ui";c.fillText(names[i],x+30,48);}
-      c.fillStyle="#e5eeff";c.font="12px system-ui";c.fillText((en?"MISSES ":"FEHLER ")+d.mistakes+"/"+d.maxMistakes,28,101);c.fillText((en?"STREAK ":"SERIE ")+d.combo,185,101);c.fillText((en?"NEXT COLOR":"FARBWECHSEL"),360,101);c.fillStyle="rgba(255,255,255,.12)";c.fillRect(360,110,230,4);c.fillStyle=colors[d.color];c.fillRect(360,110,230*clamp(d.colorTimer/d.colorInterval,0,1),4);
+      c.fillStyle="#e5eeff";c.font="12px system-ui";c.fillText((en?"MISSES ":"FEHLER ")+d.mistakes+"/"+d.maxMistakes,28,101);c.fillText((en?"STREAK ":"SERIE ")+d.combo,185,101);c.fillText((en?"AUTO COLOR":"AUTO-WECHSEL"),360,101);c.fillStyle="rgba(255,255,255,.12)";c.fillRect(360,110,230,4);c.fillStyle=colors[d.color];c.fillRect(360,110,230*clamp(d.colorTimer/d.colorInterval,0,1),4);
       c.strokeStyle="rgba(110,160,210,.16)";c.lineWidth=1;for(let x=45;x<W;x+=90){c.beginPath();c.moveTo(x,112);c.lineTo(x,H-22);c.stroke();}
       d.items.forEach(i=>{const g=c.createRadialGradient(i.x-i.r*.3,i.y-i.r*.35,2,i.x,i.y,i.r*1.35);g.addColorStop(0,"#ffffff");g.addColorStop(.2,colors[i.color]);g.addColorStop(1,"rgba(15,24,40,.35)");c.shadowColor=colors[i.color];c.shadowBlur=12;c.fillStyle=g;c.beginPath();c.arc(i.x,i.y,i.r,0,Math.PI*2);c.fill();c.shadowBlur=0;c.strokeStyle="rgba(255,255,255,.55)";c.lineWidth=1.5;c.beginPath();c.arc(i.x,i.y,i.r*.68,-2.4,-.7);c.stroke();});
       const basketY=420;c.shadowColor=colors[d.color];c.shadowBlur=16;c.fillStyle=colors[d.color];c.beginPath();c.moveTo(d.basket-48,basketY-10);c.lineTo(d.basket-38,basketY+18);c.lineTo(d.basket+38,basketY+18);c.lineTo(d.basket+48,basketY-10);c.closePath();c.fill();c.shadowBlur=0;c.strokeStyle="#eaf4ff";c.lineWidth=3;c.beginPath();c.moveTo(d.basket-54,basketY-12);c.lineTo(d.basket+54,basketY-12);c.stroke();
