@@ -394,6 +394,7 @@ document.querySelectorAll("[data-dir]").forEach(button => {
 bindSwipeControls(snakeCanvas, setSnakeDirection);
 document.addEventListener("keydown", event => {
   if (document.getElementById("snakeGame").hidden) return;
+  if(event.target&&event.target.closest&&event.target.closest("button,input,textarea,select,[contenteditable='true']"))return;
   const keyMap = {
     ArrowUp: "up", w: "up", W: "up",
     ArrowDown: "down", s: "down", S: "down",
@@ -1190,6 +1191,7 @@ setLanguage("de");
   bindSwipeControls(canvas, move, () => move("up"));
   document.addEventListener("keydown", event => {
     if (document.getElementById("roadGame").hidden) return;
+    if(event.target&&event.target.closest&&event.target.closest("button,input,textarea,select,[contenteditable='true']"))return;
     const keys = {
       ArrowUp: "up", w: "up", W: "up",
       ArrowDown: "down", s: "down", S: "down",
