@@ -50,7 +50,22 @@
         ? formattedScore + (language() === "de" ? " Züge" : " moves")
         : formattedScore;
 
-      row.append(rank, username, score);
+      if(root.dataset.leaderboard==="laser-logic") {
+        const player=document.createElement("div");
+        player.className="leaderboard-player";
+        player.append(username);
+        const hintStatus=document.createElement("span");
+        hintStatus.className="leaderboard-hint-status";
+        hintStatus.textContent=entry.hintUsed===true
+          ? (language()==="de"?"Hinweise benutzt":"Hints used")
+          : entry.hintUsed===false
+            ? (language()==="de"?"Ohne Hinweise":"No hints")
+            : (language()==="de"?"Status unbekannt":"Status unknown");
+        player.append(hintStatus);
+        row.append(rank, player, score);
+      } else {
+        row.append(rank, username, score);
+      }
       list.append(row);
     }
   }
@@ -89,7 +104,7 @@
     });
   }
 
-  async function submit(gameId, score) {
+  async function submit(gameId, score, metadata = {}) {
     if (typeof gameId !== "string" ||
         !/^[a-z0-9][a-z0-9-]{0,39}$/.test(gameId) ||
         !Number.isSafeInteger(score) || score < 0 || score > 1000000000) {
@@ -97,6 +112,13 @@
     }
 
     try {
+      const payload={gameId,score};
+      if(gameId==="laser-logic") {
+        if(!metadata||typeof metadata.hintUsed!=="boolean") {
+          return {ok:false,message:"Missing hint status."};
+        }
+        payload.hintUsed=metadata.hintUsed;
+      }
       const response = await fetch("/api/leaderboards/submit", {
         method: "POST",
         credentials: "same-origin",
@@ -105,7 +127,7 @@
           "Accept": "application/json",
           "Content-Type": "application/json"
         },
-        body: JSON.stringify({ gameId, score })
+        body: JSON.stringify(payload)
       });
       let data = {};
       try { data = await response.json(); } catch (_) {}
