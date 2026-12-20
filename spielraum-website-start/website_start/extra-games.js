@@ -474,6 +474,7 @@
 
     keyDown(e) {
       if(this.section.hidden) return;
+      if(e.target&&e.target.closest&&e.target.closest("button,input,textarea,select,[contenteditable='true']"))return;
       const key=e.key.toLowerCase();
       if(["arrowup","arrowdown","arrowleft","arrowright"," ","w","a","s","d","1","2","3","4"].includes(key)) e.preventDefault();
       if(this.state!=="running" && (key===" "||key==="enter")) { this.start();return; }
