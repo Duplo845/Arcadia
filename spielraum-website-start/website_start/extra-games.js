@@ -16,7 +16,7 @@
     { id:"bubble-burst", name:"Bubble Burst", hint:"Lass in 30 Sekunden so viele Blasen wie möglich platzen.", hintEn:"Pop as many bubbles as possible in 30 seconds.", category:"arcade" },
     { id:"tower-stack", name:"Tower Stack", hint:"Setze den beweglichen Block möglichst genau auf den Turm. Jeder platzierte Block gibt einen Punkt.", hintEn:"Click or press Space to drop the moving block.", category:"arcade" },
     { id:"neon-dash", name:"Neon Dash", hint:"Springe mit Leertaste, W oder Klick über Hindernisse.", hintEn:"Jump with Space, W or click to avoid obstacles.", category:"arcade" },
-    { id:"orbit-guard", name:"Orbit Guard", hint:"Verteidige den Planeten: Fange rote Kugeln mit deinem grünen Satelliten auf dem Ring ab. Jede verpasste Kugel kostet ein Leben.", hintEn:"Defend the planet: intercept red orbs with your green satellite on the ring. Every orb that gets through costs one life.", category:"arcade" },
+    { id:"orbit-guard", name:"Orbit Guard", hint:"Verteidige den Planeten: Fange rote Kugeln mit deinen grünen Satelliten auf dem Ring ab. Jede verpasste Kugel kostet ein Leben.", hintEn:"Defend the planet: intercept red orbs with your satellites on the ring. Every orb that gets through costs one life.", category:"arcade" },
     { id:"reaction-rush", name:"Reaction Rush", hint:"Warte auf GRÜN und klicke so schnell wie möglich. Nicht zu früh!", hintEn:"Wait for GREEN and click as fast as possible. Not too early!", category:"puzzle" },
     { id:"laser-logic", name:"Laser Logic", hint:"Klicke ein Feld: Es schaltet sich selbst und seine direkten Nachbarn um. Ziel: alle Felder ausschalten. Der Hinweis-Button zeigt einen Lösungszug.", hintEn:"Click a tile: it toggles itself and its direct neighbors. Goal: turn every light off. The Hint button reveals a valid move.", category:"puzzle" }
   ];
@@ -202,7 +202,7 @@
     updateLanguage() {
       const en=document.documentElement.lang==="en";
       this.hint.textContent=en?this.def.hintEn:this.def.hint;
-      if(this.id==="orbit-guard")this.hint.textContent=en?"Defend the planet: intercept red orbs with your green satellite on the ring. Every orb that gets through costs one life.":"Verteidige den Planeten: Fange rote Kugeln mit deinem grünen Satelliten auf dem Ring ab. Jede verpasste Kugel kostet ein Leben.";
+      if(this.id==="orbit-guard")this.hint.textContent=en?"Defend the planet: intercept red orbs with your satellites on the ring. Every orb that gets through costs one life.":"Verteidige den Planeten: Fange rote Kugeln mit deinen grünen Satelliten auf dem Ring ab. Jede verpasste Kugel kostet ein Leben.";
       if(this.id==="memory-match"){
         const pairs=this.difficulty==="easy"?8:this.difficulty==="hard"?20:14;
         this.hint.textContent=en?("Find all "+pairs+" pairs. Each two-card attempt counts as one move — fewer moves wins."):("Finde alle "+pairs+" Paare. Jeder Versuch mit zwei Karten zählt als ein Zug – möglichst wenige Züge gewinnen.");
@@ -315,7 +315,7 @@
         case "cloud-hop":
           d.player={x:150,y:220,vy:0}; d.obstacles=[this.newPipe(800),this.newPipe(1120),this.newPipe(1440)]; d.passed=0; break;
         case "sky-climber":
-          d.player={x:360,y:360,vy:-100}; d.platforms=[];
+          d.player={x:360,y:374,vy:0}; d.platforms=[];
           for(let i=0;i<9;i++) d.platforms.push({x:rand(25,590),y:410-i*58,w:rand(84,125)});
           d.height=0; break;
         case "memory-match":
@@ -332,11 +332,11 @@
         case "bubble-burst":
           d.remaining=30; d.bubbles=Array.from({length:14},()=>this.newBubble()); break;
         case "tower-stack":
-          d.blocks=[{x:210,y:420,w:300}]; d.moving={x:0,y:390,w:300}; d.dir=1; d.speed=155; break;
+          d.blocks=[{x:210,y:420,w:300}]; d.moving={x:0,y:390,w:300}; d.dir=1; d.speed=155; d.placeAnim=null; d.scrollAnim=null; break;
         case "neon-dash":
           d.player={x:150,y:370,vy:0,ground:true}; d.obstacles=[]; d.spawn=1; d.world=0; break;
         case "orbit-guard":
-          d.angle=-Math.PI/2; d.hazards=[]; d.spawn=.8; d.orbit=142; d.center={x:360,y:230}; d.lives=3; break;
+          d.angle=-Math.PI/2; d.hazards=[]; d.spawn=.8; d.orbit=142; d.center={x:360,y:230}; d.lives=3; d.defenderCount=2; break;
         case "reaction-rush":
           d.round=0; d.rounds=5; d.phase="wait"; d.delay=rand(1.4,3.2); d.phaseTime=0; d.reactionTotal=0; d.lastReaction=0; d.early=false; break;
         case "laser-logic":
@@ -382,14 +382,15 @@
         d.obstacles.forEach(o=>o.gapW=d.gapW);
       }
       if(this.id==="sky-climber"){
-        d.platformGap=easy?50:hard?76:64;
-        d.platformWidthMin=easy?125:hard?64:96;d.platformWidthMax=easy?165:hard?88:132;
-        d.jumpPower=easy?520:hard?430:470;
-        const startW=easy?190:hard?145:165;
+        d.platformGap=easy?54:hard?90:72;
+        d.platformWidthMin=easy?112:hard?46:76;d.platformWidthMax=easy?145:hard?68:104;
+        d.jumpPower=easy?530:hard?500:485;
+        const startW=easy?190:hard?132:158;
         d.platforms=[{x:(W-startW)/2,y:410,w:startW}];
         for(let i=1;i<9;i++){
           const w=rand(d.platformWidthMin,d.platformWidthMax),prev=d.platforms[i-1];
-          const x=clamp(prev.x+rand(-135,135),15,W-w-15);
+          const maxShift=hard?160:145;
+          const x=clamp(prev.x+rand(-maxShift,maxShift),15,W-w-15);
           d.platforms.push({x,y:410-i*d.platformGap,w});
         }
       }
@@ -426,9 +427,10 @@
         d.obstacleHeightMin=easy?22:hard?46:32;d.obstacleHeightMax=easy?44:hard?78:60;
       }
       if(this.id==="orbit-guard"){
-        d.spawnMin=easy?1.45:hard?.48:.88;d.spawnMax=easy?1.9:hard?.7:1.18;
-        d.spawn=rand(d.spawnMin,d.spawnMax);d.hazardSpeedMin=easy?72:hard?140:105;
-        d.hazardSpeedMax=easy?92:hard?178:132;d.lives=easy?5:hard?2:3;
+        d.spawnMin=.9;d.spawnMax=1.2;
+        d.hazardSpeedMin=105;d.hazardSpeedMax=132;
+        d.defenderCount=easy?3:hard?1:2;
+        d.lives=3;
       }
       if(this.id==="reaction-rush"){
         d.rounds=easy?3:hard?8:5;d.delayMin=easy?1.8:hard?.8:1.3;
@@ -740,9 +742,12 @@
         for(let i=0;i<d.platforms.length;i++){
           if(d.platforms[i].y>H+20){
             const top=d.platforms.reduce((best,q)=>q.y<best.y?q:best,d.platforms[0]);
-            const w=rand(d.platformWidthMin||80,d.platformWidthMax||125);
-            const x=clamp(top.x+rand(-135,135),15,W-w-15);
-            d.platforms[i]={x,y:top.y-(d.platformGap||64),w};
+            const ramp=Math.min(18,this.score*.06);
+            const minWidth=Math.max(42,(d.platformWidthMin||80)-Math.min(14,this.score*.05));
+            const maxWidth=Math.max(minWidth+12,(d.platformWidthMax||125)-Math.min(18,this.score*.055));
+            const w=rand(minWidth,maxWidth);
+            const x=clamp(top.x+rand(-145,145),15,W-w-15);
+            d.platforms[i]={x,y:top.y-((d.platformGap||64)+ramp),w};
           }
         }
       }
@@ -904,6 +909,14 @@
       m.x+=d.dir*d.speed*dt;
       if(m.x<35){m.x=35;d.dir=1;}
       if(m.x+m.w>W-35){m.x=W-35-m.w;d.dir=-1;}
+      if(d.placeAnim){
+        d.placeAnim.elapsed+=dt;
+        if(d.placeAnim.elapsed>=d.placeAnim.duration)d.placeAnim=null;
+      }
+      if(d.scrollAnim){
+        d.scrollAnim.elapsed+=dt;
+        if(d.scrollAnim.elapsed>=d.scrollAnim.duration)d.scrollAnim=null;
+      }
     }
 
     dropBlock() {
@@ -911,15 +924,20 @@
       const d=this.data,m=d.moving,base=d.blocks[d.blocks.length-1];
       const left=Math.max(m.x,base.x),right=Math.min(m.x+m.w,base.x+base.w),width=right-left;
       if(width<12){this.finish();return;}
-      this.burst(m.x+m.w/2,m.y,"#8ee6cb",8);this.playSound("hit");
+      this.burst(left+width/2,m.y,"#8ee6cb",14);this.playSound("hit");
       d.blocks.push({x:left,y:m.y,w:width});
+      d.placeAnim={index:d.blocks.length-1,elapsed:0,duration:.34,fromOffset:-18};
       this.setScore(this.score+1);
       d.moving={x:d.dir>0?30:W-width-30,y:m.y-30,w:width};
       d.speed=Math.min(780,d.speed+(d.speedIncrement||12));
       if(d.moving.y<105){
+        const currentOffset=d.scrollAnim
+          ? d.scrollAnim.offset*(1-Math.pow(clamp(d.scrollAnim.elapsed/d.scrollAnim.duration,0,1),3))
+          : 0;
         for(const block of d.blocks)block.y+=32;
         d.moving.y+=32;
         d.blocks=d.blocks.filter(block=>block.y<H+45);
+        d.scrollAnim={offset:currentOffset+32,elapsed:0,duration:.52};
       }
     }
 
@@ -965,9 +983,13 @@
       for(const h of d.hazards){
         h.a+=h.spin*dt;
         const previousRadius=h.r;h.r-=h.speed*dt;
-        const angleDelta=Math.atan2(Math.sin(h.a-d.angle),Math.cos(h.a-d.angle));
+        const count=d.defenderCount||2;
+        const caught=Array.from({length:count},(_,index)=>{
+          const defenderAngle=d.angle+(Math.PI*2*index/count);
+          return Math.abs(Math.atan2(Math.sin(h.a-defenderAngle),Math.cos(h.a-defenderAngle)));
+        }).some(delta=>delta<.3);
         const crossedOrbit=previousRadius>=d.orbit&&h.r<=d.orbit;
-        if(crossedOrbit&&Math.abs(angleDelta)<.28){
+        if(crossedOrbit&&caught){
           this.setScore(this.score+10);
           const x=d.center.x+Math.cos(h.a)*d.orbit,y=d.center.y+Math.sin(h.a)*d.orbit;
           this.burst(x,y,"#8ee6cb",10);this.playSound("pop");continue;
@@ -1177,8 +1199,31 @@
       c.shadowBlur=0;c.fillStyle="#d2e0fa";c.font="14px system-ui";c.fillText((document.documentElement.lang==="en"?"Time: ":"Zeit: ")+Math.ceil(d.remaining),60,30);
     }
     drawTower(c,d){
-      d.blocks.forEach((b,i)=>{this.glow(c,"#8ee6cb",10);this.rounded(c,b.x,b.y,b.w,27,5,i%2?"#719fd6":"#78c5ae");});
-      this.glow(c,"#ffc975",14);this.rounded(c,d.moving.x,d.moving.y,d.moving.w,27,5,"#ffc975");c.shadowBlur=0;
+      const scrollProgress=d.scrollAnim?clamp(d.scrollAnim.elapsed/d.scrollAnim.duration,0,1):1;
+      const easedScroll=1-Math.pow(1-scrollProgress,3);
+      const scrollOffset=d.scrollAnim?d.scrollAnim.offset*(1-easedScroll):0;
+      d.blocks.forEach((b,i)=>{
+        let y=b.y-scrollOffset;
+        if(d.placeAnim&&d.placeAnim.index===i){
+          const progress=clamp(d.placeAnim.elapsed/d.placeAnim.duration,0,1);
+          const ease=1-Math.pow(1-progress,3);
+          y+=d.placeAnim.fromOffset*(1-ease);
+        }
+        this.glow(c,"#8ee6cb",i===d.blocks.length-1?16:9);
+        this.rounded(c,b.x,y,b.w,27,6,i%2?"#719fd6":"#78c5ae");
+        c.shadowBlur=0;
+        if(i===d.blocks.length-1){
+          c.strokeStyle="rgba(210,255,239,.5)";c.lineWidth=1.2;
+          c.strokeRect(b.x+2,y+2,Math.max(0,b.w-4),23);
+        }
+      });
+      const movingY=d.moving.y-scrollOffset+Math.sin(this.time*4.2)*1.2;
+      const trailX=d.moving.x-d.dir*18;
+      c.globalAlpha=.16;this.rounded(c,trailX,movingY,d.moving.w,27,6,"#ffc975");
+      c.globalAlpha=1;
+      this.glow(c,"#ffc975",20);
+      this.rounded(c,d.moving.x,movingY,d.moving.w,27,6,"#ffd48a");
+      c.shadowBlur=0;
     }
     drawDash(c,d){
       c.fillStyle="#1c2a42";c.fillRect(0,390,W,70);c.strokeStyle="#607aab";c.lineWidth=3;c.beginPath();c.moveTo(0,390);c.lineTo(W,390);c.stroke();
@@ -1200,8 +1245,15 @@
         c.moveTo(center.x+Math.cos(h.a)*(h.r+34),center.y+Math.sin(h.a)*(h.r+34));c.lineTo(x,y);c.stroke();
         this.glow(c,"#ff829b",12);c.fillStyle="#ff829b";c.beginPath();c.arc(x,y,12,0,Math.PI*2);c.fill();
       });
-      const x=center.x+Math.cos(d.angle)*d.orbit,y=center.y+Math.sin(d.angle)*d.orbit;
-      this.glow(c,"#8ee6cb",18);c.fillStyle="#8ee6cb";c.beginPath();c.arc(x,y,13,0,Math.PI*2);c.fill();c.shadowBlur=0;
+      const count=d.defenderCount||2;
+      for(let index=0;index<count;index++){
+        const angle=d.angle+(Math.PI*2*index/count);
+        const x=center.x+Math.cos(angle)*d.orbit,y=center.y+Math.sin(angle)*d.orbit;
+        this.glow(c,"#8ee6cb",18);c.fillStyle="#8ee6cb";
+        c.beginPath();c.arc(x,y,13,0,Math.PI*2);c.fill();
+        c.shadowBlur=0;
+        c.fillStyle="rgba(220,255,245,.5)";c.beginPath();c.arc(x-3,y-4,3.2,0,Math.PI*2);c.fill();
+      }
       c.textAlign="center";c.font="13px system-ui";c.fillStyle="#b9c9e6";
       c.fillText(document.documentElement.lang==="en"?"Catch red orbs on the ring. Missed orbs damage the planet.":"Fange rote Kugeln auf dem Ring ab. Verpasste Kugeln treffen den Planeten.",W/2,28);
       c.fillStyle="#ffb5c4";c.textAlign="left";c.font="14px system-ui";
