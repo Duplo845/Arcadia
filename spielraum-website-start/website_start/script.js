@@ -97,7 +97,7 @@ function setupGameFullscreen(sectionId, buttonId) {
 const exitSnakeFullscreen = setupGameFullscreen("snakeGame", "snakeFullscreen");
 const exitRoadFullscreen = setupGameFullscreen("roadGame", "roadFullscreen");
 
-function bindSwipeControls(canvas, onDirection) {
+function bindSwipeControls(canvas, onDirection, onTap = null) {
   if (!canvas) return;
   let startPoint = null;
   canvas.style.touchAction = "none";
@@ -114,7 +114,10 @@ function bindSwipeControls(canvas, onDirection) {
     const dx = event.clientX - startPoint.x;
     const dy = event.clientY - startPoint.y;
     startPoint = null;
-    if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) {
+      if (onTap) onTap();
+      return;
+    }
     if (Math.abs(dx) > Math.abs(dy)) onDirection(dx > 0 ? "right" : "left");
     else onDirection(dy > 0 ? "down" : "up");
   }, { passive: false });
@@ -387,6 +390,7 @@ setLanguage("de");
   let frame = 0;
   let lastTime = 0;
   let lastMove = 0;
+  let deathAnimation = null;
   let gameTime = 0;
   let cameraY = 0;
   let cameraTarget = 0;
@@ -399,8 +403,8 @@ setLanguage("de");
   try { best = Number(localStorage.getItem("arcadia-roadhopper-best") || 0); } catch (_) {}
 
   const text = {
-    de: { ready: "Bereit", running: "Läuft", paused: "Pausiert", over: "Spiel vorbei", start: "Starten", resume: "Weiter", score: "Punkte", best: "Rekord", startHint: "Drücke Starten zum Spielen", overHint: "Noch einmal versuchen?" },
-    en: { ready: "Ready", running: "Playing", paused: "Paused", over: "Game over", start: "Start", resume: "Resume", score: "Score", best: "Best", startHint: "Press Start to play", overHint: "Try again?" }
+    de: { ready: "Bereit", running: "Läuft", paused: "Pausiert", dying: "Autsch!", over: "Spiel vorbei", start: "Starten", resume: "Weiter", score: "Punkte", best: "Rekord", startHint: "Drücke Starten zum Spielen", overHint: "Noch einmal versuchen?" },
+    en: { ready: "Ready", running: "Playing", paused: "Paused", dying: "Ouch!", over: "Game over", start: "Start", resume: "Resume", score: "Score", best: "Best", startHint: "Press Start to play", overHint: "Try again?" }
   };
   const language = () => document.documentElement.lang === "en" ? "en" : "de";
   const t = key => text[language()][key];
@@ -428,7 +432,9 @@ setLanguage("de");
         hop: { start: 560, end: 760, duration: 0.095, volume: 0.055, type: "sine" },
         start: { start: 430, end: 660, duration: 0.16, volume: 0.045, type: "triangle" },
         crash: { start: 190, end: 58, duration: 0.28, volume: 0.085, type: "sawtooth" },
-        water: { start: 520, end: 280, duration: 0.19, volume: 0.045, type: "sine" }
+        water: { start: 520, end: 280, duration: 0.19, volume: 0.045, type: "sine" },
+        splash: { start: 820, end: 185, duration: 0.34, volume: 0.075, type: "sine" },
+        impact: { start: 165, end: 62, duration: 0.32, volume: 0.085, type: "triangle" }
       };
       const sound = presets[kind] || presets.hop;
       oscillator.type = sound.type;
@@ -570,6 +576,8 @@ setLanguage("de");
     gameTime = 0;
     lastTime = 0;
     lastMove = 0;
+    deathAnimation = null;
+    moveAnimation = { fromX: 6, toX: 6, fromDepth: 0, toDepth: 0, started: 0, duration: 112 };
     for (let depth = 0; depth < 22; depth++) laneAt(depth);
     updateStatus();
     draw();
@@ -745,6 +753,126 @@ setLanguage("de");
     ctx.restore();
   }
 
+  function drawDeathEffects() {
+    if (!deathAnimation) return;
+    const elapsed = Math.max(0, (performance.now() - deathAnimation.started) / 1000);
+    const progress = Math.min(1, elapsed / (deathAnimation.type === "water" ? 0.98 : 0.9));
+    const x = deathAnimation.x * TILE + TILE / 2;
+    const y = screenRow(deathAnimation.depth) * TILE + TILE / 2;
+
+    if (deathAnimation.type === "water") {
+      // The character finishes its short hop, then disappears into an expanding splash.
+      if (elapsed < 0.16) drawPlayer();
+      ctx.save();
+      const ringProgress = Math.min(1, elapsed / 0.78);
+      ctx.globalAlpha = Math.max(0, 0.82 * (1 - ringProgress));
+      ctx.strokeStyle = "#b9edf0";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(x, y + 9, 7 + ringProgress * 38, 4 + ringProgress * 12, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = Math.max(0, 0.92 * (1 - ringProgress));
+      ctx.fillStyle = "#d2f3e7";
+      for (let i = 0; i < 8; i++) {
+        const angle = (Math.PI * 2 * i) / 8;
+        const travel = 8 + ringProgress * 19;
+        const dropX = x + Math.cos(angle) * travel;
+        const dropY = y + 8 + Math.sin(angle) * travel * 0.48 - Math.sin(ringProgress * Math.PI) * 7;
+        ctx.beginPath();
+        ctx.ellipse(dropX, dropY, 2.2 * (1 - ringProgress * 0.45), 3.8 * (1 - ringProgress * 0.45), angle, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      if (elapsed > 0.28 && elapsed < 0.78) {
+        ctx.fillStyle = "rgba(187,231,233,.55)";
+        for (let i = 0; i < 3; i++) {
+          const bubbleY = y + 13 - ((elapsed * 30 + i * 8) % 24);
+          ctx.beginPath();
+          ctx.arc(x - 9 + i * 9, bubbleY, 2 + i * 0.45, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+      return;
+    }
+
+    // Cartoon car impact: a quick hop, a harmless flattened squash and a car passing over.
+    if (elapsed < 0.13) {
+      drawPlayer();
+      return;
+    }
+    if (elapsed < 0.66) {
+      const travel = Math.min(1, (elapsed - 0.13) / 0.43);
+      const eased = 1 - Math.pow(1 - travel, 2);
+      const carWidth = 84;
+      const carX = x - 112 + eased * 224;
+      const carY = y - 10;
+      ctx.save();
+
+      if (elapsed > 0.28 && elapsed < 0.58) {
+        const squash = Math.min(1, (elapsed - 0.28) / 0.12);
+        ctx.globalAlpha = 0.72;
+        ctx.fillStyle = "#f3ead4";
+        ctx.beginPath();
+        ctx.ellipse(x, y + 16, 11 + squash * 5, Math.max(2, 8 - squash * 5), 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+
+      // Little impact stars, without graphic injury detail.
+      if (elapsed < 0.42) {
+        ctx.strokeStyle = "#f2d18a";
+        ctx.lineWidth = 2.5;
+        for (let i = 0; i < 4; i++) {
+          const angle = i * Math.PI / 2 + elapsed * 5;
+          const sx = x + Math.cos(angle) * (15 + elapsed * 18);
+          const sy = y - 3 + Math.sin(angle) * (10 + elapsed * 14);
+          ctx.beginPath();
+          ctx.moveTo(sx - 3, sy - 3);
+          ctx.lineTo(sx + 3, sy + 3);
+          ctx.moveTo(sx + 3, sy - 3);
+          ctx.lineTo(sx - 3, sy + 3);
+          ctx.stroke();
+        }
+      }
+
+      // Small side-view car sweeps across the player.
+      ctx.fillStyle = "rgba(0,0,0,.24)";
+      roundedRect(carX + 3, carY + 17, carWidth - 5, 15, 7);
+      ctx.fillStyle = "#c97862";
+      roundedRect(carX, carY + 3, carWidth, 24, 8);
+      ctx.fillStyle = "#e9a47e";
+      roundedRect(carX + 8, carY + 5, carWidth - 16, 5, 3);
+      ctx.fillStyle = "#25404a";
+      roundedRect(carX + 27, carY + 7, 29, 10, 4);
+      ctx.fillStyle = "#cce8e7";
+      roundedRect(carX + 31, carY + 8, 21, 3, 2);
+      ctx.fillStyle = "#1c2428";
+      ctx.beginPath(); ctx.arc(carX + 18, carY + 27, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(carX + 66, carY + 27, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#dbe6d9";
+      ctx.beginPath(); ctx.arc(carX + 18, carY + 27, 2.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(carX + 66, carY + 27, 2.5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    // A few stars linger briefly after the car has passed.
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, 1 - (elapsed - 0.66) / 0.24);
+    ctx.strokeStyle = "#f2d18a";
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 3; i++) {
+      const sx = x + (i - 1) * 13;
+      const sy = y - 6 - Math.sin(progress * Math.PI) * 7;
+      ctx.beginPath();
+      ctx.moveTo(sx - 3, sy - 3); ctx.lineTo(sx + 3, sy + 3);
+      ctx.moveTo(sx + 3, sy - 3); ctx.lineTo(sx - 3, sy + 3);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function drawOverlay(title, subtitle) {
     ctx.fillStyle = "rgba(10,14,11,.62)";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -770,17 +898,24 @@ setLanguage("de");
       drawLane(laneAt(depth), row);
     }
     drawParticles();
-    drawPlayer();
+    if (state === "dying") drawDeathEffects();
+    else if (state !== "over") drawPlayer();
     if (state === "ready") drawOverlay("Road Hopper", t("startHint"));
     if (state === "paused") drawOverlay(t("paused"), t("startHint"));
     if (state === "over") drawOverlay(t("over"), t("overHint"));
   }
 
-  function finish() {
+  function finish(cause) {
     if (state !== "running") return;
-    state = "over";
-    cancelAnimationFrame(frame);
-    playSfx("crash");
+    state = "dying";
+    deathAnimation = {
+      type: cause === "water" ? "water" : "car",
+      started: performance.now(),
+      x: playerX,
+      depth: playerDepth,
+      duration: cause === "water" ? 980 : 900
+    };
+    playSfx(cause === "water" ? "splash" : "impact");
     updateStatus();
     draw();
   }
@@ -788,11 +923,11 @@ setLanguage("de");
   function checkPlayerLane() {
     const lane = laneAt(playerDepth);
     if (lane.type === "road" && vehicleAt(playerX, lane)) {
-      finish();
+      finish("car");
       return false;
     }
     if (lane.type === "water" && !logAt(playerX, lane)) {
-      finish();
+      finish("water");
       return false;
     }
     return true;
@@ -844,6 +979,15 @@ setLanguage("de");
 
   function update(delta) {
     gameTime += delta;
+    updateParticles(delta);
+    if (state === "dying") {
+      if (deathAnimation && (performance.now() - deathAnimation.started) >= deathAnimation.duration) {
+        state = "over";
+        updateStatus();
+      }
+      return;
+    }
+    if (state !== "running") return;
     const cameraEase = Math.min(1, delta * 8.5);
     cameraY += (cameraTarget - cameraY) * cameraEase;
     const top = Math.floor(cameraStart());
@@ -862,19 +1006,18 @@ setLanguage("de");
       const carry = playerLane.direction * playerLane.speed * delta;
       playerX += carry;
       visualOffsetX += carry;
-      if (playerX < -0.35 || playerX > COLS - 0.65 || !logAt(playerX, playerLane)) { finish(); return; }
+      if (playerX < -0.35 || playerX > COLS - 0.65 || !logAt(playerX, playerLane)) { finish("water"); return; }
     }
-    updateParticles(delta);
     if (!checkPlayerLane()) return;
   }
 
   function loop(timestamp) {
-    if (state !== "running") return;
+    if (state !== "running" && state !== "dying") return;
     const delta = lastTime ? Math.min(0.045, (timestamp - lastTime) / 1000) : 0;
     lastTime = timestamp;
     update(delta);
     draw();
-    if (state === "running") frame = requestAnimationFrame(loop);
+    if (state === "running" || state === "dying") frame = requestAnimationFrame(loop);
   }
 
   function start() {
@@ -930,7 +1073,7 @@ setLanguage("de");
   document.querySelectorAll("[data-road-dir]").forEach(button => {
     button.addEventListener("click", () => move(button.dataset.roadDir));
   });
-  bindSwipeControls(canvas, move);
+  bindSwipeControls(canvas, move, () => move("up"));
   document.addEventListener("keydown", event => {
     if (document.getElementById("roadGame").hidden) return;
     const keys = {
