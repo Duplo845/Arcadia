@@ -94,18 +94,33 @@
       this.hint = $("p","controls-hint",def.hint);
       this.shell.append(metrics,this.canvas,controls,this.hint);
 
-      this.leaderboard = $("section","leaderboard-panel");
-      this.leaderboard.dataset.leaderboard = def.id;
-      this.leaderboard.setAttribute("aria-label",def.name + " Bestenliste");
-      const lbHeading = $("div","leaderboard-heading");
-      lbHeading.append($("h3","","Bestenliste"));
-      const lbList = $("ol");
-      lbList.dataset.leaderboardEntries = "";
-      const lbStatus = $("p","leaderboard-status","Bestenliste wird geladen …");
-      lbStatus.dataset.leaderboardStatus = "";
-      this.leaderboard.append(lbHeading,lbList,lbStatus);
-
-      this.section.append(heading,this.shell,this.leaderboard);
+      const createLeaderboard=(gameId,titleKey)=>{
+        const panel=$("section","leaderboard-panel");
+        panel.dataset.leaderboard=gameId;
+        panel.setAttribute("aria-label",def.name+" Bestenliste");
+        const lbHeading=$("div","leaderboard-heading");
+        const title=$("h3","","Bestenliste");
+        if(titleKey)title.dataset.laserLeaderboardTitle=titleKey;
+        lbHeading.append(title);
+        const lbList=$("ol");
+        lbList.dataset.leaderboardEntries="";
+        const lbStatus=$("p","leaderboard-status","Bestenliste wird geladen …");
+        lbStatus.dataset.leaderboardStatus="";
+        panel.append(lbHeading,lbList,lbStatus);
+        return panel;
+      };
+      this.hintLeaderboard=null;
+      this.leaderboardGroup=null;
+      if(this.id==="laser-logic"){
+        this.leaderboard=createLeaderboard("laser-logic-no-hints","no-hints");
+        this.hintLeaderboard=createLeaderboard("laser-logic-hints","with-hints");
+        this.leaderboardGroup=$("div","laser-leaderboards-grid");
+        this.leaderboardGroup.append(this.leaderboard,this.hintLeaderboard);
+        this.section.append(heading,this.shell,this.leaderboardGroup);
+      }else{
+        this.leaderboard=createLeaderboard(def.id,null);
+        this.section.append(heading,this.shell,this.leaderboard);
+      }
       document.getElementById("extraGamesContainer").append(this.section);
 
       this.ctx = this.canvas.getContext("2d");
@@ -119,7 +134,10 @@
       document.addEventListener("keydown",e=>this.keyDown(e));
       document.addEventListener("keyup",e=>this.keys.delete(e.key.toLowerCase()));
       window.addEventListener("blur",()=>{if(this.state==="running")this.pause();});
-      if(window.ArcadiaScores) window.ArcadiaScores.mount(this.leaderboard);
+      if(window.ArcadiaScores){
+        window.ArcadiaScores.mount(this.leaderboard);
+        if(this.hintLeaderboard)window.ArcadiaScores.mount(this.hintLeaderboard);
+      }
       try { this.best=Number(localStorage.getItem(this.bestStorageKey)||0); } catch(_){}
       this.reset();
       this.updateLanguage();
@@ -142,6 +160,12 @@
       this.flagButton.textContent=this.mineFlagMode?(en?"Marking: On":"Markieren: An"):(en?"Marking: Off":"Markieren: Aus");
       this.setState(this.state);
       this.updateLaserHintButton();
+      this.section.querySelectorAll("[data-laser-leaderboard-title]").forEach(node=>{
+        const title=node.dataset.laserLeaderboardTitle;
+        node.textContent=title==="no-hints"
+          ? (en?"Without hints":"Ohne Hinweise")
+          : (en?"With hints":"Mit Hinweisen");
+      });
       document.querySelectorAll("[data-extra-description-de]").forEach(node=>{
         node.textContent=en?node.dataset.extraDescriptionEn:node.dataset.extraDescriptionDe;
       });
@@ -331,10 +355,15 @@
         try{localStorage.setItem(this.bestStorageKey,String(this.best));}catch(_){}
       }
       if(window.ArcadiaScores && this.score>0) {
-        const metadata=this.id==="laser-logic"?{hintUsed:this.data.hintsUsed>0}:undefined;
-        window.ArcadiaScores.submit(this.id,this.score,metadata);
+        const resultGameId=this.id==="laser-logic"
+          ? (this.data.hintsUsed>0?"laser-logic-hints":"laser-logic-no-hints")
+          : this.id;
+        window.ArcadiaScores.submit(resultGameId,this.score);
       } else {
-        const status=this.leaderboard.querySelector("[data-leaderboard-status]");
+        const targetLeaderboard=this.id==="laser-logic"&&this.data.hintsUsed>0
+          ? this.hintLeaderboard
+          : this.leaderboard;
+        const status=targetLeaderboard&&targetLeaderboard.querySelector("[data-leaderboard-status]");
         if(status && this.score>0) status.textContent="Melde dich an, um Highscores zu speichern.";
       }
       this.draw();
