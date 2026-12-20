@@ -1,11 +1,6 @@
 (() => {
   "use strict";
 
-  const ACCOUNTS_KEY = "arcadia-local-accounts-v1";
-  const CURRENT_KEY = "arcadia-local-current-user-v1";
-  const ITERATIONS = 180000;
-  const encoder = new TextEncoder();
-
   const el = id => document.getElementById(id);
   const dialog = el("accountDialog");
   const openButton = el("accountOpen");
@@ -18,99 +13,91 @@
   const switchButton = el("accountSwitch");
   const logoutButton = el("accountLogout");
   const notice = el("accountNotice");
+  const recoveryView = el("accountRecoveryView");
+  const recoveryCodeElement = el("accountRecoveryCode");
+  const copyRecoveryButton = el("accountCopyRecovery");
 
   const copy = {
     de: {
-      open: "Anmelden", openAs: name => name,
-      loginTitle: "Bei Arcadia anmelden", registerTitle: "Konto erstellen",
-      loginDescription: "Melde dich mit deinem Benutzernamen an.",
-      registerDescription: "Erstelle ein lokales Arcadia-Profil.",
-      username: "Benutzername", passwordLogin: "Passwort", passwordRegister: "Passwort (optional)",
-      usernamePlaceholder: "3–20 Zeichen",
-      passwordLoginPlaceholder: "Dein Passwort", passwordRegisterPlaceholder: "Leer lassen für kein Passwort",
-      loginHint: "Du bleibst auf diesem Gerät in diesem Browser angemeldet.",
-      registerHint: "Das Passwort ist optional. Ohne Passwort kann jeder mit Zugriff auf dieses Gerät den Namen verwenden.",
+      open: "Anmelden", loginTitle: "Bei Arcadia anmelden", registerTitle: "Konto erstellen",
+      loginDescription: "Melde dich mit deinem Arcadia-Konto an.",
+      registerDescription: "Erstelle ein Arcadia-Konto, das du auf mehreren Geräten verwenden kannst.",
+      username: "Benutzername", passwordLogin: "Passwort oder Wiederherstellungscode",
+      passwordRegister: "Passwort (optional)", usernamePlaceholder: "3–20 Zeichen",
+      passwordLoginPlaceholder: "Passwort oder Wiederherstellungscode",
+      passwordRegisterPlaceholder: "Leer lassen, wenn du kein Passwort möchtest",
+      loginHint: "Ohne Passwort meldest du dich mit deinem Wiederherstellungscode an. Mit Passwort kannst du alternativ auch diesen Code verwenden.",
+      registerHint: "Ein Passwort ist optional. Ohne Passwort ist der Wiederherstellungscode dein Anmeldenachweis. Bewahre ihn sicher auf.",
       login: "Anmelden", register: "Konto erstellen",
       toRegister: "Noch kein Konto? Konto erstellen", toLogin: "Du hast schon ein Konto? Anmelden",
-      profileLabel: "Du bist angemeldet als", remember: "Du bleibst auf diesem Gerät in diesem Browser angemeldet.",
+      profileLabel: "Du bist angemeldet als",
+      remember: "Du bleibst auf diesem Gerät angemeldet. Dein Konto ist auch auf anderen Geräten verfügbar.",
       logout: "Abmelden",
-      localNote: "Dieses Konto wird nur in diesem Browser auf diesem Gerät gespeichert. Browserdaten löschen bedeutet auch, dass die Konten verloren gehen. Ein vergessenes Passwort kann nicht zurückgesetzt werden.",
+      localNote: "Dein Konto wird auf dem Arcadia-Server gespeichert. Deine Anmeldung bleibt auf diesem Gerät bis zu 30 Tage aktiv.",
+      recoveryTitle: "Dein Wiederherstellungscode",
+      recoveryDescription: "Speichere diesen Code sicher. Er wird nur bei der Kontoerstellung angezeigt. Du brauchst ihn, wenn du kein Passwort festgelegt hast oder dein Passwort vergisst.",
+      copyCode: "Code kopieren", copied: "Wiederherstellungscode kopiert.",
       invalidName: "Der Benutzername muss 3–20 Zeichen lang sein und darf nur Buchstaben, Zahlen, _ oder - enthalten.",
-      duplicate: "Dieser Benutzername ist bereits vergeben.",
-      shortPassword: "Das Passwort muss mindestens 8 Zeichen lang sein.",
-      created: "Konto erstellt. Du bist jetzt angemeldet.",
-      missing: "Dieses Konto wurde nicht gefunden.",
-      passwordRequired: "Für dieses Konto ist ein Passwort erforderlich.",
-      wrongPassword: "Das Passwort ist falsch.",
-      noPasswordSet: "Für dieses Konto wurde kein Passwort festgelegt. Lass das Feld leer.",
-      storageError: "Die lokalen Kontodaten konnten nicht gespeichert werden.",
-      cryptoError: "Passwortschutz ist in diesem Browser nicht verfügbar. Du kannst ein Konto ohne Passwort erstellen.",
-      busy: "Bitte warten …"
+      shortPassword: "Das Passwort muss 8–128 Zeichen lang sein.",
+      serverUnavailable: "Der Kontodienst ist gerade nicht erreichbar. Bitte später erneut versuchen.",
+      databaseMissing: "Die Kontodatenbank ist noch nicht mit dem Arcadia-Server verbunden.",
+      busy: "Bitte warten …", logoutFailed: "Abmelden fehlgeschlagen. Bitte erneut versuchen.",
+      recoveryMissing: "Der Server hat keinen Wiederherstellungscode zurückgegeben. Bitte melde dich beim Arcadia-Support."
     },
     en: {
-      open: "Log in", openAs: name => name,
-      loginTitle: "Log in to Arcadia", registerTitle: "Create an account",
-      loginDescription: "Log in with your username.",
-      registerDescription: "Create a local Arcadia profile.",
-      username: "Username", passwordLogin: "Password", passwordRegister: "Password (optional)",
-      usernamePlaceholder: "3–20 characters",
-      passwordLoginPlaceholder: "Your password", passwordRegisterPlaceholder: "Leave blank for no password",
-      loginHint: "You will stay logged in on this device and in this browser.",
-      registerHint: "A password is optional. Without one, anyone with access to this device can use the name.",
+      open: "Log in", loginTitle: "Log in to Arcadia", registerTitle: "Create an account",
+      loginDescription: "Log in to your Arcadia account.",
+      registerDescription: "Create an Arcadia account you can use on multiple devices.",
+      username: "Username", passwordLogin: "Password or recovery code",
+      passwordRegister: "Password (optional)", usernamePlaceholder: "3–20 characters",
+      passwordLoginPlaceholder: "Password or recovery code",
+      passwordRegisterPlaceholder: "Leave blank if you do not want a password",
+      loginHint: "Without a password, use your recovery code to log in. With a password, you can also use the recovery code as a backup.",
+      registerHint: "A password is optional. Without one, your recovery code is your sign-in credential. Keep it safe.",
       login: "Log in", register: "Create account",
       toRegister: "No account yet? Create one", toLogin: "Already have an account? Log in",
-      profileLabel: "You are logged in as", remember: "You will stay logged in on this device and in this browser.",
+      profileLabel: "You are logged in as",
+      remember: "You will stay logged in on this device. Your account is also available on other devices.",
       logout: "Log out",
-      localNote: "This account is stored only in this browser on this device. Clearing browser data also deletes the accounts. A forgotten password cannot be reset.",
+      localNote: "Your account is stored on the Arcadia server. Your session stays active on this device for up to 30 days.",
+      recoveryTitle: "Your recovery code",
+      recoveryDescription: "Save this code somewhere safe. It is shown only when you create the account. You need it if you do not set a password or forget your password.",
+      copyCode: "Copy code", copied: "Recovery code copied.",
       invalidName: "Username must be 3–20 characters and may contain only letters, numbers, _ or -.",
-      duplicate: "That username is already taken.",
-      shortPassword: "Password must be at least 8 characters.",
-      created: "Account created. You are now logged in.",
-      missing: "Account not found.",
-      passwordRequired: "This account requires a password.",
-      wrongPassword: "Incorrect password.",
-      noPasswordSet: "This account has no password. Leave the field empty.",
-      storageError: "The local account data could not be saved.",
-      cryptoError: "Password protection is unavailable in this browser. You can create an account without a password.",
-      busy: "Please wait …"
+      shortPassword: "Password must be 8–128 characters.",
+      serverUnavailable: "The account service is currently unavailable. Please try again later.",
+      databaseMissing: "The account database is not connected to the Arcadia server yet.",
+      busy: "Please wait …", logoutFailed: "Log out failed. Please try again.",
+      recoveryMissing: "The server did not return a recovery code. Please contact Arcadia support."
     }
   };
 
   let mode = "login";
   let currentAccount = null;
+  let lastApiError = "";
+  let freshRecoveryCode = false;
 
   function lang() {
     return document.documentElement.lang === "en" ? "en" : "de";
   }
-  function t(key, ...args) {
-    const value = copy[lang()][key];
-    return typeof value === "function" ? value(...args) : value;
-  }
-  function readAccounts() {
-    try {
-      const value = JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || "[]");
-      return Array.isArray(value) ? value.filter(item => item && typeof item.username === "string") : [];
-    } catch (_) {
-      return [];
-    }
-  }
-  function writeAccounts(accounts) {
-    localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
-  }
-  function normalizedName(name) {
-    return name.trim().toLowerCase();
+  function t(key) {
+    return copy[lang()][key];
   }
   function setNotice(message = "") {
     notice.textContent = message;
   }
+  function apiErrorMessage(data, fallback) {
+    if (data && data.code === "database_not_configured") return t("databaseMissing");
+    return data && typeof data.message === "string" && data.message ? data.message : fallback;
+  }
   function updateLanguage() {
     const loggedIn = Boolean(currentAccount);
-    openButton.textContent = loggedIn ? t("openAs", currentAccount.username) : t("open");
+    openButton.textContent = loggedIn ? currentAccount.username : t("open");
     el("accountTitle").textContent = loggedIn
       ? (lang() === "de" ? "Dein Arcadia-Konto" : "Your Arcadia account")
       : t(mode === "register" ? "registerTitle" : "loginTitle");
     el("accountDescription").textContent = loggedIn
-      ? (lang() === "de" ? "Dein lokales Profil auf diesem Gerät." : "Your local profile on this device.")
+      ? (lang() === "de" ? "Dein Konto ist geräteübergreifend verfügbar." : "Your account is available across devices.")
       : t(mode === "register" ? "registerDescription" : "loginDescription");
     el("accountUsernameLabel").textContent = t("username");
     el("accountPasswordLabel").textContent = t(mode === "register" ? "passwordRegister" : "passwordLogin");
@@ -123,159 +110,145 @@
     el("accountRememberHint").textContent = t("remember");
     logoutButton.textContent = t("logout");
     el("accountLocalNote").textContent = t("localNote");
+    el("accountRecoveryTitle").textContent = t("recoveryTitle");
+    el("accountRecoveryDescription").textContent = t("recoveryDescription");
+    copyRecoveryButton.textContent = t("copyCode");
     authView.hidden = loggedIn;
     profileView.hidden = !loggedIn;
+    recoveryView.hidden = !loggedIn || !freshRecoveryCode;
     if (loggedIn) el("accountProfileName").textContent = currentAccount.username;
   }
 
   function showDialog() {
-    mode = currentAccount ? "login" : "login";
-    setNotice("");
+    mode = "login";
+    setNotice(lastApiError);
     usernameInput.value = "";
     passwordInput.value = "";
+    freshRecoveryCode = false;
+    recoveryCodeElement.textContent = "";
     updateLanguage();
     if (!dialog.open) dialog.showModal();
   }
   function closeDialog() {
     if (dialog.open) dialog.close();
+    freshRecoveryCode = false;
+    recoveryCodeElement.textContent = "";
+    recoveryView.hidden = true;
   }
 
-  function toBytes(base64) {
-    const binary = atob(base64);
-    return Uint8Array.from(binary, char => char.charCodeAt(0));
-  }
-  function toBase64(bytes) {
-    let binary = "";
-    for (const byte of bytes) binary += String.fromCharCode(byte);
-    return btoa(binary);
-  }
-  async function passwordHash(password, saltBytes) {
-    if (!window.crypto || !crypto.subtle || !crypto.getRandomValues) throw new Error("CRYPTO_UNAVAILABLE");
-    const material = await crypto.subtle.importKey(
-      "raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]
-    );
-    const bits = await crypto.subtle.deriveBits({
-      name: "PBKDF2",
-      salt: saltBytes,
-      iterations: ITERATIONS,
-      hash: "SHA-256"
-    }, material, 256);
-    return new Uint8Array(bits);
-  }
-  function sameBytes(left, right) {
-    if (left.length !== right.length) return false;
-    let difference = 0;
-    for (let i = 0; i < left.length; i++) difference |= left[i] ^ right[i];
-    return difference === 0;
-  }
-  function signIn(account) {
-    currentAccount = account;
-    localStorage.setItem(CURRENT_KEY, account.normalized);
-    passwordInput.value = "";
-    usernameInput.value = "";
-    setNotice("");
-    updateLanguage();
+  async function requestJson(path, body) {
+    const response = await fetch(path, {
+      method: body === undefined ? "GET" : "POST",
+      credentials: "same-origin",
+      headers: body === undefined ? { "Accept": "application/json" } : {
+        "Accept": "application/json", "Content-Type": "application/json"
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      cache: "no-store"
+    });
+    let data = {};
+    try { data = await response.json(); } catch (_) {}
+    if (!response.ok || data.ok === false) {
+      const error = new Error(apiErrorMessage(data, t("serverUnavailable")));
+      error.status = response.status;
+      error.code = data.code || "";
+      throw error;
+    }
+    return data;
   }
 
   async function submitAuth() {
     const username = usernameInput.value.trim();
-    const normalized = normalizedName(username);
-    const password = passwordInput.value;
+    const credential = passwordInput.value;
+    if (!/^[A-Za-z0-9_-]{3,20}$/.test(username)) {
+      setNotice(t("invalidName"));
+      return;
+    }
+    if (mode === "register" && credential && (credential.length < 8 || credential.length > 128)) {
+      setNotice(t("shortPassword"));
+      return;
+    }
+
     submitButton.disabled = true;
     switchButton.disabled = true;
     setNotice(t("busy"));
+    lastApiError = "";
     try {
-      if (!/^[A-Za-z0-9_-]{3,20}$/.test(username)) {
-        setNotice(t("invalidName"));
-        return;
-      }
-      const accounts = readAccounts();
-      const existing = accounts.find(account => account.normalized === normalized);
-
       if (mode === "register") {
-        if (existing) {
-          setNotice(t("duplicate"));
-          return;
+        const data = await requestJson("/api/auth/register", { username, password: credential });
+        currentAccount = data.user;
+        passwordInput.value = "";
+        usernameInput.value = "";
+        if (typeof data.recoveryCode === "string" && data.recoveryCode) {
+          freshRecoveryCode = true;
+          recoveryCodeElement.textContent = data.recoveryCode;
+        } else {
+          freshRecoveryCode = false;
+          setNotice(t("recoveryMissing"));
         }
-        if (password && password.length < 8) {
-          setNotice(t("shortPassword"));
-          return;
-        }
-        let salt = null;
-        let hash = null;
-        if (password) {
-          try {
-            const saltBytes = crypto.getRandomValues(new Uint8Array(16));
-            const hashBytes = await passwordHash(password, saltBytes);
-            salt = toBase64(saltBytes);
-            hash = toBase64(hashBytes);
-          } catch (error) {
-            if (error && error.message === "CRYPTO_UNAVAILABLE") {
-              setNotice(t("cryptoError"));
-              return;
-            }
-            throw error;
-          }
-        }
-        const account = {
-          username,
-          normalized,
-          salt,
-          hash,
-          createdAt: new Date().toISOString()
-        };
-        accounts.push(account);
-        writeAccounts(accounts);
-        signIn(account);
-        return;
+        setNotice("");
+        updateLanguage();
+      } else {
+        const data = await requestJson("/api/auth/login", { username, credential });
+        currentAccount = data.user;
+        freshRecoveryCode = false;
+        passwordInput.value = "";
+        usernameInput.value = "";
+        setNotice("");
+        updateLanguage();
       }
-
-      if (!existing) {
-        setNotice(t("missing"));
-        return;
-      }
-      if (existing.hash) {
-        if (!password) {
-          setNotice(t("passwordRequired"));
-          return;
-        }
-        let candidate;
-        try {
-          candidate = await passwordHash(password, toBytes(existing.salt));
-        } catch (error) {
-          if (error && error.message === "CRYPTO_UNAVAILABLE") {
-            setNotice(t("cryptoError"));
-            return;
-          }
-          throw error;
-        }
-        if (!sameBytes(candidate, toBytes(existing.hash))) {
-          setNotice(t("wrongPassword"));
-          return;
-        }
-      } else if (password) {
-        setNotice(t("noPasswordSet"));
-        return;
-      }
-      signIn(existing);
-    } catch (_) {
-      setNotice(t("storageError"));
+    } catch (error) {
+      lastApiError = error.message || t("serverUnavailable");
+      setNotice(lastApiError);
     } finally {
       submitButton.disabled = false;
       switchButton.disabled = false;
     }
   }
 
-  function restoreSession() {
+  async function restoreSession() {
     try {
-      const normalized = localStorage.getItem(CURRENT_KEY);
-      if (!normalized) return;
-      currentAccount = readAccounts().find(account => account.normalized === normalized) || null;
-      if (!currentAccount) localStorage.removeItem(CURRENT_KEY);
-    } catch (_) {
+      const data = await requestJson("/api/auth/me");
+      currentAccount = data.user || null;
+      lastApiError = "";
+    } catch (error) {
       currentAccount = null;
+      lastApiError = error.message || t("serverUnavailable");
     }
     updateLanguage();
+  }
+
+  async function logout() {
+    logoutButton.disabled = true;
+    try {
+      await requestJson("/api/auth/logout", {});
+      currentAccount = null;
+      freshRecoveryCode = false;
+      recoveryCodeElement.textContent = "";
+      setNotice("");
+      updateLanguage();
+      closeDialog();
+    } catch (error) {
+      setNotice(error.message || t("logoutFailed"));
+    } finally {
+      logoutButton.disabled = false;
+    }
+  }
+
+  async function copyRecoveryCode() {
+    const code = recoveryCodeElement.textContent;
+    if (!code) return;
+    try {
+      await navigator.clipboard.writeText(code);
+      setNotice(t("copied"));
+    } catch (_) {
+      const range = document.createRange();
+      range.selectNodeContents(recoveryCodeElement);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      setNotice(t("copied"));
+    }
   }
 
   openButton.addEventListener("click", showDialog);
@@ -299,15 +272,10 @@
       }
     });
   });
-  logoutButton.addEventListener("click", () => {
-    try { localStorage.removeItem(CURRENT_KEY); } catch (_) {}
-    currentAccount = null;
-    mode = "login";
-    setNotice("");
-    updateLanguage();
-    closeDialog();
-  });
+  logoutButton.addEventListener("click", logout);
+  copyRecoveryButton.addEventListener("click", copyRecoveryCode);
   el("languageToggle").addEventListener("click", updateLanguage);
 
+  updateLanguage();
   restoreSession();
 })();
