@@ -213,9 +213,15 @@
     }
 
     storageKey() {
-      if(this.id==="memory-match")return "arcadia-best-memory-match-moves-"+this.difficulty;
-      if(this.id==="laser-logic")return "arcadia-best-laser-logic-moves-"+this.difficulty;
-      return "arcadia-best-"+this.id+"-"+this.difficulty;
+      const key=this.id==="memory-match"?"arcadia-best-memory-match-moves-"+this.difficulty:
+        this.id==="laser-logic"?"arcadia-best-laser-logic-moves-"+this.difficulty:
+        "arcadia-best-"+this.id+"-"+this.difficulty;
+      if(this.difficulty==="medium"){
+        const legacyKey=this.id==="memory-match"?"arcadia-best-memory-match-moves-v1":
+          this.id==="laser-logic"?"arcadia-best-laser-logic-moves-v1":"arcadia-best-"+this.id;
+        try{if(!localStorage.getItem(key)){const legacy=localStorage.getItem(legacyKey);if(legacy!==null)localStorage.setItem(key,legacy);}}catch(_){}
+      }
+      return key;
     }
     setDifficulty(level) {
       if(!DIFFICULTIES.includes(level)||level===this.difficulty)return;
