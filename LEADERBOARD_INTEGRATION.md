@@ -6,6 +6,21 @@ Arcadia uses one shared leaderboard system for every game. The server stores one
 
 - Snake: `snake`
 - Road Hopper: `road-hopper`
+- Brick Breaker: `brick-breaker`
+- Asteroid Drift: `asteroid-drift`
+- Space Defender: `space-defender`
+- Cloud Hop: `cloud-hop`
+- Sky Climber: `sky-climber`
+- Memory Match: `memory-match`
+- Minesweeper: `minesweeper`
+- Simon Sequence: `simon-sequence`
+- Mole Mania: `mole-mania`
+- Bubble Burst: `bubble-burst`
+- Tower Stack: `tower-stack`
+- Neon Dash: `neon-dash`
+- Orbit Guard: `orbit-guard`
+- Reaction Rush: `reaction-rush`
+- Laser Logic: `laser-logic`
 
 Use a permanent lowercase game ID containing only letters, numbers, and hyphens. Do not change an ID after scores have been collected.
 
