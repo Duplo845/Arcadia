@@ -360,7 +360,8 @@
     }
 
     pointer(e) {
-      if(this.state!=="running") { if(this.state==="ready") this.start(); return; }
+      if(this.state==="ready") this.start();
+      if(this.state!=="running") return;
       const rect=this.canvas.getBoundingClientRect();
       const p={x:(e.clientX-rect.left)*W/rect.width,y:(e.clientY-rect.top)*H/rect.height};
       if(this.id==="brick-breaker") this.data.paddle.x=clamp(p.x,60,W-60);
