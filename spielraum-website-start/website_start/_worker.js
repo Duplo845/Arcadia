@@ -380,7 +380,7 @@ async function handleAuth(request, env, diagnostic) {
     }
     const gameId = typeof body.gameId === "string" ? body.gameId : "";
     const score = body.score;
-    const hintUsed = gameId.startsWith("laser-logic-") && gameId.endsWith("-hints");
+    const hintUsed = gameId.startsWith("laser-logic-") && gameId.endsWith("-hints") && !gameId.endsWith("-no-hints");
     if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(gameId) ||
         !Number.isSafeInteger(score) || score < 0 || score > 1000000000) {
       return json({ ok: false, message: "Ungültiger Highscore." }, 400);
