@@ -12,7 +12,8 @@ const translations = {
     fullscreen: "Vollbild", exitFullscreen: "Vollbild verlassen",
     openGame: "Spiel öffnen", playRoad: "Spielen", roadNowPlaying: "ARCADIA ORIGINAL", roadClose: "Schließen ×", roadScoreLabel: "Punkte", roadBestLabel: "Rekord", roadStatusLabel: "Status", roadStart: "Starten", roadPause: "Pause", roadRestart: "Neu starten", roadControlsHint: "Steuerung: Pfeiltasten oder WASD. Auf dem Handy die Richtungstasten verwenden.", playSnake: "Snake spielen", nowPlaying: "JETZT SPIELEN", closeGame: "Schließen ×", scoreLabel: "Punkte", bestLabel: "Bestleistung", gameStatus: "Status", startGame: "Starten", pauseGame: "Pause", restartGame: "Neu starten", controlsHint: "Steuerung: Pfeiltasten oder WASD. Auf dem Handy die Richtungstasten verwenden.", statusReady: "Bereit", statusRunning: "Läuft", statusPaused: "Pausiert", statusOver: "Spiel vorbei", emptyState: "Keine passenden Einträge gefunden.",
     noteTitle: "Ein Ort für kurze Pausen.", noteCopy: "Die Sammlung wächst Schritt für Schritt. Weitere Spiele und Funktionen können später ergänzt werden.",
-    footerText: "Mit Sorgfalt gestaltet.", count: n => `${n} Einträge`, coming: "Dieses Spiel bauen wir als Nächstes ein."
+    footerText: "Mit Sorgfalt gestaltet.", count: n => `${n} Einträge`, coming: "Dieses Spiel bauen wir als Nächstes ein.",
+    leaderboardTitle: "Bestenliste", leaderboardEmpty: "Noch keine Einträge.", leaderboardLoading: "Bestenliste wird geladen …", leaderboardError: "Bestenliste konnte nicht geladen werden.", leaderboardLogin: "Melde dich an, um Highscores zu speichern.", leaderboardSaved: "Highscore gespeichert."
   },
   en: {
     navLibrary: "Library", navAbout: "About", eyebrow: "YOUR COLLECTION",
@@ -27,7 +28,8 @@ const translations = {
     fullscreen: "Fullscreen", exitFullscreen: "Exit fullscreen",
     openGame: "Open game", playRoad: "Play", roadNowPlaying: "AN ARCADIA ORIGINAL", roadClose: "Close ×", roadScoreLabel: "Score", roadBestLabel: "Best", roadStatusLabel: "Status", roadStart: "Start", roadPause: "Pause", roadRestart: "Restart", roadControlsHint: "Controls: Arrow keys or WASD. On mobile, use the direction buttons.", playSnake: "Play Snake", nowPlaying: "NOW PLAYING", closeGame: "Close ×", scoreLabel: "Score", bestLabel: "Best score", gameStatus: "Status", startGame: "Start", pauseGame: "Pause", restartGame: "Restart", controlsHint: "Controls: Arrow keys or WASD. On mobile, use the direction buttons.", statusReady: "Ready", statusRunning: "Playing", statusPaused: "Paused", statusOver: "Game over", emptyState: "No matching entries found.",
     noteTitle: "A place for short breaks.", noteCopy: "The collection will grow step by step. More games and features can be added later.",
-    footerText: "Made with care.", count: n => `${n} entries`, coming: "We’ll add this game next."
+    footerText: "Made with care.", count: n => `${n} entries`, coming: "We’ll add this game next.",
+    leaderboardTitle: "Leaderboard", leaderboardEmpty: "No scores yet.", leaderboardLoading: "Loading leaderboard …", leaderboardError: "Could not load leaderboard.", leaderboardLogin: "Log in to save high scores.", leaderboardSaved: "High score saved."
   }
 };
 
@@ -305,6 +307,9 @@ function pauseSnake() {
 function endSnake() {
   stopSnakeTimer();
   snakeState = "over";
+  if (snakeScore > 0 && window.ArcadiaScores) {
+    window.ArcadiaScores.submit("snake", snakeScore);
+  }
   renderSnakeStatus();
   drawSnake();
 }
@@ -1010,6 +1015,9 @@ setLanguage("de");
     if (state === "dying") {
       if (deathAnimation && (performance.now() - deathAnimation.started) >= deathAnimation.duration) {
         state = "over";
+        if (score > 0 && window.ArcadiaScores) {
+          window.ArcadiaScores.submit("road-hopper", score);
+        }
         updateStatus();
       }
       return;
