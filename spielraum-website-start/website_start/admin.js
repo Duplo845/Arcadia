@@ -282,7 +282,9 @@
         gameId: score.gameId,
         userId: score.userId
       });
-      await loadScores();
+      scores=scores.filter(entry=>!(entry.gameId===score.gameId&&entry.userId===score.userId));
+      renderScores();
+      scoresStatus.textContent="Highscore gelöscht.";
     } catch (error) {
       window.alert(error.message);
     }
