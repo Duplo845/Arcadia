@@ -540,7 +540,11 @@ setLanguage("de");
   }
 
   function eachWrappedObject(object, callback) {
-    for (const offset of [-COLS, 0, COLS]) callback(object.x + offset);
+    const firstCopy = Math.ceil((-object.length - object.x) / COLS);
+    const lastCopy = Math.floor((COLS - object.x) / COLS);
+    for (let copy = firstCopy; copy <= lastCopy; copy++) {
+      callback(object.x + copy * COLS);
+    }
   }
 
   function logAt(x, lane) {
@@ -685,10 +689,12 @@ setLanguage("de");
         ctx.fillRect(x * TILE + 7, y + TILE / 2 - 1, 22, 2);
       }
       lane.objects.forEach(object => {
-        if (state === "dying" && deathAnimation && deathAnimation.vehicle === object) return;
         eachWrappedObject(object, x => {
           if (x > COLS || x + object.length < 0) return;
-          drawVehicleSprite(x, y, object);
+          const isAnimatedCopy = state === "dying" && deathAnimation &&
+            deathAnimation.vehicle === object &&
+            Math.abs(x - deathAnimation.vehicleStartX) < 0.0001;
+          if (!isAnimatedCopy) drawVehicleSprite(x, y, object);
         });
       });
       return;
@@ -1018,9 +1024,10 @@ setLanguage("de");
       const lane = laneAt(depth);
       if (lane.type === "grass") continue;
       for (const object of lane.objects) {
-        object.x += lane.direction * lane.speed * delta;
-        if (lane.direction > 0 && object.x > COLS + 0.2) object.x = -object.length - 0.2;
-        if (lane.direction < 0 && object.x + object.length < -0.2) object.x = COLS + 0.2;
+        const minX = -object.length - 0.2;
+        const wrapSpan = COLS + object.length + 0.4;
+        const movedX = object.x + lane.direction * lane.speed * delta;
+        object.x = minX + (((movedX - minX) % wrapSpan) + wrapSpan) % wrapSpan;
       }
     }
 
