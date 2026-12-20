@@ -46,6 +46,25 @@
       <div class="account-list" id="accountList" aria-live="polite"></div>
       <p class="empty-state" id="emptyState" hidden>Keine Konten gefunden.</p>
     </section>
+
+    <section class="accounts-section scores-section">
+      <div class="section-heading">
+        <div><p class="eyebrow">RANGLISTEN</p><h2>Highscores</h2></div>
+        <div class="score-toolbar">
+          <button class="secondary-button" id="scoreRefreshButton" type="button">Aktualisieren</button>
+          <button class="secondary-button danger-button" id="clearScoresButton" type="button">Alle Highscores löschen</button>
+        </div>
+      </div>
+      <label class="score-filter">
+        <span>Spiel filtern</span>
+        <select id="scoreGameFilter">
+          <option value="all">Alle Spiele</option>
+        </select>
+      </label>
+      <p class="status-message" id="scoresStatus" role="status" aria-live="polite">Highscores werden geladen …</p>
+      <div class="account-list" id="scoresList" aria-live="polite"></div>
+      <p class="empty-state" id="scoresEmptyState" hidden>Keine Highscores gefunden.</p>
+    </section>
   </main>
 
   <footer><span>Arcadia Administration</span><a href="/">Zurück zu Arcadia</a></footer>
