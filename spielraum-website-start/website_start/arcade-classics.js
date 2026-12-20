@@ -53,16 +53,27 @@
   let ended2048 = false;
   try { best = number(localStorage.getItem("arcadia-best-2048")); } catch (_) {}
 
-  function draw2048(animateIndices = [], mergedIndices = []) {
+  function draw2048(animateIndices = [], mergedIndices = [], movementOrigins = {}) {
+    tileNodes.forEach(node => node.classList.remove("tile-2048-pop", "tile-2048-merge", "tile-2048-moving", "tile-2048-moving-merge"));
     grid.forEach((value, index) => {
       const node = tileNodes[index];
       node.textContent = value ? String(value) : "";
       node.dataset.value = value ? String(value) : "empty";
       node.setAttribute("aria-label", value ? String(value) : "leer");
-      node.classList.remove("tile-2048-pop", "tile-2048-merge");
       if (animateIndices.includes(index) && value) {
+        const origins = movementOrigins[index] || [];
+        const source = origins.find(origin => origin !== index) ?? origins[0];
+        const moving = source !== undefined && source !== index;
+        if (moving) {
+          const sourceRect = tileNodes[source].getBoundingClientRect();
+          const destinationRect = node.getBoundingClientRect();
+          node.style.setProperty("--move-x", `${sourceRect.left - destinationRect.left}px`);
+          node.style.setProperty("--move-y", `${sourceRect.top - destinationRect.top}px`);
+        }
         void node.offsetWidth;
-        node.classList.add(mergedIndices.includes(index) ? "tile-2048-merge" : "tile-2048-pop");
+        node.classList.add(mergedIndices.includes(index)
+          ? (moving ? "tile-2048-moving-merge" : "tile-2048-merge")
+          : (moving ? "tile-2048-moving" : "tile-2048-pop"));
       }
     });
     scoreNode.textContent = String(score);
@@ -91,26 +102,32 @@
   }
 
   function mergeLine(line) {
-    const values = line.filter(Boolean);
+    const values = line.map((value, sourceOffset) => ({ value, sourceOffset })).filter(tile => tile.value);
     const merged = [];
     const mergeOffsets = [];
+    const sources = [];
     for (let i = 0; i < values.length; i++) {
-      if (values[i] === values[i + 1]) {
-        const value = values[i] * 2;
+      if (values[i].value === values[i + 1]?.value) {
+        const value = values[i].value * 2;
         mergeOffsets.push(merged.length);
         merged.push(value);
+        sources.push([values[i].sourceOffset, values[i + 1].sourceOffset]);
         score += value;
         i++;
-      } else merged.push(values[i]);
+      } else {
+        merged.push(values[i].value);
+        sources.push([values[i].sourceOffset]);
+      }
     }
-    while (merged.length < 4) merged.push(0);
-    return { values: merged, mergeOffsets };
+    while (merged.length < 4) { merged.push(0); sources.push([]); }
+    return { values: merged, mergeOffsets, sources };
   }
 
   function move2048(direction) {
     if (!active2048 || ended2048) return;
     const previous = grid.slice();
     const mergedIndices = [];
+    const movementOrigins = {};
     for (let lineIndex = 0; lineIndex < 4; lineIndex++) {
       const indexes = Array.from({ length: 4 }, (_, offset) => {
         if (direction === "left") return lineIndex * 4 + offset;
@@ -120,7 +137,10 @@
       });
       const merged = mergeLine(indexes.map(index => grid[index]));
       merged.mergeOffsets.forEach(offset => mergedIndices.push(indexes[offset]));
-      indexes.forEach((index, offset) => { grid[index] = merged.values[offset]; });
+      indexes.forEach((index, offset) => {
+        grid[index] = merged.values[offset];
+        if (merged.values[offset]) movementOrigins[index] = merged.sources[offset].map(sourceOffset => indexes[sourceOffset]);
+      });
     }
     if (grid.every((value, index) => value === previous[index])) return;
     const spawnedIndex = spawnTile();
@@ -129,7 +149,7 @@
       try { localStorage.setItem("arcadia-best-2048", String(best)); } catch (_) {}
     }
     const changedIndices = grid.flatMap((value, index) => value !== previous[index] || index === spawnedIndex ? [index] : []);
-    draw2048(changedIndices, mergedIndices);
+    draw2048(changedIndices, mergedIndices, movementOrigins);
     if (grid.includes(2048)) status2048(text("2048 erreicht! Weiter geht's.", "2048 reached! Keep going."));
     if (!canMove2048()) finish2048();
   }
@@ -178,13 +198,13 @@
   const pongBestNode = document.getElementById("pongBest");
   const pongStatusNode = document.getElementById("pongStatus");
   const PONG_DIFFICULTIES = {
-    easy: { playerSpeed: 420, cpuSpeed: 205, ballSpeed: 285, paddleHeight: 118 },
-    medium: { playerSpeed: 390, cpuSpeed: 300, ballSpeed: 340, paddleHeight: 100 },
-    hard: { playerSpeed: 370, cpuSpeed: 405, ballSpeed: 385, paddleHeight: 82 }
+    easy: { playerSpeed: 420, cpuSpeed: 210, ballSpeed: 285, paddleHeight: 118, reactionDelay: .2, predictive: false },
+    medium: { playerSpeed: 390, cpuSpeed: 350, ballSpeed: 360, paddleHeight: 92, reactionDelay: .12, predictive: true },
+    hard: { playerSpeed: 380, cpuSpeed: 510, ballSpeed: 420, paddleHeight: 72, reactionDelay: .055, predictive: true }
   };
   const pong = {
     state: "ready", difficulty: "medium", raf: 0, last: 0, player: 200, cpu: 200, playerScore: 0, cpuScore: 0,
-    rallies: 0, ball: { x: 400, y: 250, vx: 300, vy: 115 }, keys: new Set(), best: 0
+    rallies: 0, ball: { x: 400, y: 250, vx: 300, vy: 115 }, keys: new Set(), best: 0, aiThinkTimer: 0, aiTarget: 200
   };
   const paddleWidth = 12;
   const pongSettings = () => PONG_DIFFICULTIES[pong.difficulty];
@@ -206,6 +226,12 @@
       pong.ball.vx = pong.ball.vx / speed * maximum;
       pong.ball.vy = pong.ball.vy / speed * maximum;
     }
+  }
+  function predictedBallY(targetX) {
+    const time = Math.max(0, (targetX - pong.ball.x) / pong.ball.vx);
+    const low = 9, span = 482;
+    const unfolded = ((pong.ball.y - low + pong.ball.vy * time) % (span * 2) + span * 2) % (span * 2);
+    return low + (unfolded <= span ? unfolded : span * 2 - unfolded);
   }
   function pongStatus(value) { pongStatusNode.textContent = value; }
   function drawPong() {
@@ -241,7 +267,7 @@
       pong.best = pong.rallies;
       try { localStorage.setItem("arcadia-best-pong-" + pong.difficulty, String(pong.best)); } catch (_) {}
     }
-    if (window.ArcadiaScores) window.ArcadiaScores.submit("pong-" + pong.difficulty, pong.rallies);
+    if (pong.rallies > 0 && window.ArcadiaScores) window.ArcadiaScores.submit("pong-" + pong.difficulty, pong.rallies);
     syncPong();
   }
   function stepPong(now) {
@@ -252,8 +278,15 @@
     const settings = pongSettings();
     const height = paddleHeight();
     pong.player = Math.max(0, Math.min(500 - height, pong.player + playerDirection * settings.playerSpeed * dt));
-    const target = pong.ball.vx > 0 ? pong.ball.y - height / 2 : (500 - height) / 2;
-    pong.cpu = Math.max(0, Math.min(500 - height, pong.cpu + Math.max(-settings.cpuSpeed * dt, Math.min(settings.cpuSpeed * dt, target - pong.cpu))));
+    pong.aiThinkTimer -= dt;
+    if (pong.aiThinkTimer <= 0) {
+      const targetY = settings.predictive
+        ? (pong.ball.vx > 0 ? predictedBallY(758) : 250)
+        : pong.ball.y;
+      pong.aiTarget = Math.max(0, Math.min(500 - height, targetY - height / 2));
+      pong.aiThinkTimer = settings.reactionDelay;
+    }
+    pong.cpu = Math.max(0, Math.min(500 - height, pong.cpu + Math.max(-settings.cpuSpeed * dt, Math.min(settings.cpuSpeed * dt, pong.aiTarget - pong.cpu))));
     pong.ball.x += pong.ball.vx * dt;
     pong.ball.y += pong.ball.vy * dt;
     if (pong.ball.y < 9 || pong.ball.y > 491) pong.ball.vy *= -1;
@@ -297,6 +330,7 @@
   function restartPong() {
     cancelAnimationFrame(pong.raf);
     pong.state = "ready"; pong.player = (500 - paddleHeight()) / 2; pong.cpu = (500 - paddleHeight()) / 2;
+    pong.aiThinkTimer = 0; pong.aiTarget = pong.cpu;
     pong.playerScore = 0; pong.cpuScore = 0; pong.rallies = 0;
     resetBall(); pongStatus(text("Bereit", "Ready")); syncPong();
   }

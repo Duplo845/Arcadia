@@ -783,6 +783,8 @@ body {
 }
 .tile-2048-pop { animation: tile-2048-pop .2s cubic-bezier(.2,.8,.25,1.15); }
 .tile-2048-merge { animation: tile-2048-merge .24s cubic-bezier(.2,.8,.25,1.2); }
+.tile-2048-moving { animation: tile-2048-slide .16s cubic-bezier(.2,.8,.25,1); }
+.tile-2048-moving-merge { animation: tile-2048-slide-merge .23s cubic-bezier(.2,.8,.25,1.15); }
 @keyframes tile-2048-pop {
   0% { opacity: .45; transform: scale(.68); }
   72% { opacity: 1; transform: scale(1.09); }
@@ -792,6 +794,15 @@ body {
   0% { transform: scale(.9); }
   48% { transform: scale(1.16); filter: brightness(1.22); }
   100% { transform: scale(1); filter: brightness(1); }
+}
+@keyframes tile-2048-slide {
+  0% { transform: translate(var(--move-x), var(--move-y)) scale(.96); }
+  100% { transform: translate(0, 0) scale(1); }
+}
+@keyframes tile-2048-slide-merge {
+  0% { transform: translate(var(--move-x), var(--move-y)) scale(.9); }
+  68% { transform: translate(0, 0) scale(1.13); filter: brightness(1.2); }
+  100% { transform: translate(0, 0) scale(1); filter: brightness(1); }
 }
 .tile-2048[data-value="2"] { background: #e8dfd1; color: #4a4238; }
 .tile-2048[data-value="4"] { background: #e9cfa2; color: #4a3926; }
@@ -812,7 +823,7 @@ body {
   .tile-2048 { border-radius: 7px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tile-2048-pop, .tile-2048-merge { animation-duration: .01ms; }
+  .tile-2048-pop, .tile-2048-merge, .tile-2048-moving, .tile-2048-moving-merge { animation-duration: .01ms; }
   .tile-2048 { transition: none; }
 }
 
