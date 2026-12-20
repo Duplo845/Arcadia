@@ -835,3 +835,36 @@ body {
   .difficulty-button { flex:1; min-width:0; padding:9px 8px; }
   .difficulty-leaderboards-grid { grid-template-columns:minmax(0,1fr); padding:0 9px; }
 }
+
+
+/* Asteroid Drift touch arrow pad */
+.asteroid-touch-controls {
+  display:none;
+  width:min(100%,260px);
+  margin:12px auto 2px;
+  grid-template-columns:repeat(3,64px);
+  grid-template-rows:repeat(2,56px);
+  justify-content:center;
+  gap:7px;
+  touch-action:none;
+}
+.asteroid-direction-button {
+  display:grid;
+  place-items:center;
+  border:1px solid rgba(158,194,246,.24);
+  border-radius:12px;
+  background:rgba(31,45,68,.9);
+  color:#e4edff;
+  font:700 25px/1 system-ui,sans-serif;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 5px 14px rgba(0,0,0,.2);
+  touch-action:none;
+  user-select:none;
+  -webkit-user-select:none;
+}
+.asteroid-direction-button[data-place="up"] { grid-column:2;grid-row:1; }
+.asteroid-direction-button[data-place="left"] { grid-column:1;grid-row:2; }
+.asteroid-direction-button[data-place="down"] { grid-column:2;grid-row:2; }
+.asteroid-direction-button[data-place="right"] { grid-column:3;grid-row:2; }
+@media (pointer:coarse), (max-width:760px) {
+  .asteroid-touch-controls { display:grid; }
+}
