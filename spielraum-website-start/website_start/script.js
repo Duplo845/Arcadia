@@ -607,7 +607,7 @@ setLanguage("de");
 
   function reset() {
     lanes = new Map();
-    try { best=Number(localStorage.getItem(roadBestKey()) || (roadDifficulty==="medium"?localStorage.getItem("arcadia-roadhopper-best"):0) || 0); } catch (_) {}
+    try { best=Number(localStorage.getItem(roadBestKey()) || (roadDifficulty==="medium"?localStorage.getItem("arcadia-roadhopper-best"):0) || 0); if(roadDifficulty==="medium"&&best)localStorage.setItem(roadBestKey(),String(best)); } catch (_) {}
     playerX = 6;
     playerDepth = 0;
     furthest = 0;
@@ -1151,6 +1151,12 @@ setLanguage("de");
       button.classList.toggle("active",active);button.setAttribute("aria-pressed",String(active));
     });
     reset();
+    const scores=window.ArcadiaScores&&window.ArcadiaScores.getPersonalScores();
+    if(scores){
+      best=Number(scores["road-hopper-"+level])||0;
+      try{if(best>0)localStorage.setItem(roadBestKey(),String(best));else localStorage.removeItem(roadBestKey());}catch(_){}
+      updateStatus();
+    }
   }
   document.querySelectorAll("[data-road-difficulty]").forEach(button=>button.addEventListener("click",()=>setRoadDifficulty(button.dataset.roadDifficulty)));
   window.addEventListener("arcadia:personal-scores-updated",event=>{
