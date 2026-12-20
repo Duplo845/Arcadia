@@ -55,9 +55,9 @@ window.ArcadiaScores.submit("my-game-id", finalScore);
 
 Scores must be non-negative integers. The API accepts values up to 1,000,000,000. Players must be logged in to submit a score; the public leaderboard can be viewed without logging in.
 
-Only call this once per completed run, not on every frame or score update. By default, the database keeps the highest score for that user and game, so a lower result never replaces a personal best.
+Only call this once per completed run, not on every frame or score update. By default, the database keeps the highest score for that user and game, so a lower result never replaces a personal best. Memory Match, Laser Logic, and Prism Maze are exceptions that keep the lowest result.
 
-**Special case — Memory Match:** this game submits the number of moves. A lower value is better, and its leaderboard sorts ascending. Keep this special comparison in the worker if you add another game where lower values are better.
+**Special cases — Memory Match, Laser Logic, and Prism Maze:** Memory Match and Laser Logic submit the number of moves; Prism Maze submits its elapsed solving time in whole seconds. Lower values are better, and these leaderboards sort ascending. Keep the special comparison in the worker if you add another game where lower values are better.
 
 For elements added dynamically after page load, call:
 
@@ -72,7 +72,7 @@ The browser submits the completed score to the API, which validates its format, 
 
 ## Games ranked by fewest moves
 
-Memory Match and Laser Logic store the number of moves and rank the lowest result first. Other games use higher-is-better scoring by default.
+Memory Match and Laser Logic store the number of moves; Prism Maze stores the solving time in whole seconds. All three rank the lowest result first. Other games use higher-is-better scoring by default.
 
 
 ## Laser Logic: separate hint categories
