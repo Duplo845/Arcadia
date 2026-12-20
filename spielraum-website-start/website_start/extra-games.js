@@ -490,7 +490,7 @@
     }
 
     memoryPick(p) {
-      const col=Math.floor((p.x-70)/145),row=Math.floor((p.y-74)/88);
+      const col=Math.floor((p.x-70)/145),row=Math.floor((p.y-65)/89);
       if(col<0||col>3||row<0||row>3||this.data.lock>0)return;
       const d=this.data,index=row*4+col;
       if(d.matched.has(index)||d.open.includes(index))return;
