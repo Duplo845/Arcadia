@@ -63,9 +63,10 @@
       const formattedScore = Number(entry.score).toLocaleString(language() === "de" ? "de-DE" : "en-US");
       const gameId=root.dataset.leaderboard;
       const movesBoard = gameId.startsWith("memory-match-") || gameId.startsWith("laser-logic-") || ["memory-match","laser-logic-no-hints","laser-logic-hints"].includes(gameId);
+      const timeBoard = gameId==="prism-maze" || gameId.startsWith("prism-maze-");
       score.textContent = movesBoard
         ? formattedScore + (language() === "de" ? " Züge" : " moves")
-        : formattedScore;
+        : timeBoard ? formattedScore + " s" : formattedScore;
 
       row.append(rank, username, score);
       list.append(row);
