@@ -360,8 +360,9 @@
     }
 
     pointer(e) {
-      if(this.state==="ready") this.start();
-      if(this.state!=="running") return;
+      const wasReady=this.state==="ready";
+      if(wasReady) this.start();
+      if(this.state!=="running" || (wasReady && this.id==="reaction-rush")) return;
       const rect=this.canvas.getBoundingClientRect();
       const p={x:(e.clientX-rect.left)*W/rect.width,y:(e.clientY-rect.top)*H/rect.height};
       if(this.id==="brick-breaker") this.data.paddle.x=clamp(p.x,60,W-60);
