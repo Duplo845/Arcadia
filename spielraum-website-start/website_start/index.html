@@ -187,7 +187,13 @@
       <div id="accountProfileView" hidden>
         <p class="account-profile-label" id="accountProfileLabel">Du bist angemeldet als</p>
         <p class="account-profile-name" id="accountProfileName"></p>
-        <p class="account-hint" id="accountRememberHint">Du bleibst auf diesem Gerät in diesem Browser angemeldet.</p>
+        <p class="account-hint" id="accountRememberHint">Du bleibst auf diesem Gerät angemeldet. Dein Konto ist auch auf anderen Geräten verfügbar.</p>
+        <div class="account-recovery" id="accountRecoveryView" hidden>
+          <strong id="accountRecoveryTitle">Dein Wiederherstellungscode</strong>
+          <p id="accountRecoveryDescription">Speichere diesen Code sicher. Er wird nur jetzt angezeigt.</p>
+          <code id="accountRecoveryCode"></code>
+          <button class="account-copy" id="accountCopyRecovery" type="button">Code kopieren</button>
+        </div>
         <button class="account-submit" id="accountLogout" type="button">Abmelden</button>
       </div>
 
