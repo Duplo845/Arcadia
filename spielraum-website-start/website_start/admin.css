@@ -104,3 +104,20 @@ footer a { color: #c4cee4; text-decoration: none; }
   .account-actions { justify-content: flex-start; width: 100%; }
   footer { width: min(100% - 28px, 920px); }
 }
+
+
+.scores-section { margin-top: 24px; }
+.score-toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.danger-button { border-color: #704242; color: #ffb1b1; background: #302020; }
+.danger-button:hover { background: #422727; }
+.score-filter { display: grid; grid-template-columns: auto minmax(160px, 240px); align-items: center; gap: 12px; margin: 0 0 14px; color: var(--muted); font-size: 12px; }
+.score-filter select {
+  width: 100%; padding: 10px 12px; border: 1px solid var(--border);
+  border-radius: 9px; color: var(--text); background: #10141b;
+}
+.score-row .account-meta + .account-meta { margin-top: 4px; }
+@media (max-width: 640px) {
+  .score-toolbar { width: 100%; }
+  .score-toolbar button { flex: 1; }
+  .score-filter { grid-template-columns: 1fr; gap: 7px; }
+}
