@@ -216,6 +216,16 @@ const directions = {
 };
 let snakeDifficulty = "medium";
 const snakeBestKey = () => "arcadia-best-snake-"+snakeDifficulty;
+function loadSnakeBest() {
+  try {
+    let saved=localStorage.getItem(snakeBestKey());
+    if(!saved&&snakeDifficulty==="medium"){
+      saved=localStorage.getItem("arcadia-snake-best-v2");
+      if(saved!==null)localStorage.setItem(snakeBestKey(),saved);
+    }
+    return Number(saved)||0;
+  } catch (_) { return 0; }
+}
 let snake = [];
 let snakeDirection = directions.right;
 let nextSnakeDirection = directions.right;
@@ -225,7 +235,7 @@ let snakeBest = 0;
 let snakeState = "ready";
 let snakeTimer = null;
 
-try { snakeBest = Number(localStorage.getItem(snakeBestKey()) || 0); } catch (_) {}
+snakeBest = loadSnakeBest();
 
 function tr(key) { return translations[language][key]; }
 function renderSnakeStatus() {
@@ -243,7 +253,7 @@ function resetSnake() {
   snakeDirection = directions.right;
   nextSnakeDirection = directions.right;
   snakeScore = 0;
-  try { snakeBest = Number(localStorage.getItem(snakeBestKey()) || 0); } catch (_) {}
+  snakeBest = loadSnakeBest();
   placeSnakeFood();
   snakeState = "ready";
   renderSnakeStatus();
