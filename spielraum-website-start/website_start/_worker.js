@@ -184,7 +184,8 @@ async function handleAuth(request, env, diagnostic) {
     return json({
       ok: true,
       database: probe && probe.connected === 1 ? "connected" : "unknown",
-      schema: "ready"
+      schema: "ready",
+      authVersion: "browser-pbkdf2-v1"
     });
   }
 
