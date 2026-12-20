@@ -12,6 +12,7 @@
   const submitButton = el("accountSubmit");
   const switchButton = el("accountSwitch");
   const logoutButton = el("accountLogout");
+  const adminOpenButton = el("accountAdminOpen");
   const notice = el("accountNotice");
   const recoveryView = el("accountRecoveryView");
   const recoveryCodeElement = el("accountRecoveryCode");
@@ -38,7 +39,7 @@
       toRegister: "Noch kein Konto? Konto erstellen", toLogin: "Du hast schon ein Konto? Anmelden",
       profileLabel: "Du bist angemeldet als",
       remember: "Du bleibst auf diesem Gerät angemeldet. Dein Konto ist auch auf anderen Geräten verfügbar.",
-      logout: "Abmelden",
+      logout: "Abmelden", adminOpen: "Admin-Seite öffnen",
       localNote: "Dein Konto wird auf dem Arcadia-Server gespeichert. Deine Anmeldung bleibt auf diesem Gerät bis zu 30 Tage aktiv.",
       recoveryTitle: "Dein Wiederherstellungscode",
       recoveryDescription: "Speichere diesen Code sicher. Er wird nur bei der Kontoerstellung angezeigt. Du brauchst ihn, wenn du kein Passwort festgelegt hast oder dein Passwort vergisst.",
@@ -69,7 +70,7 @@
       toRegister: "No account yet? Create one", toLogin: "Already have an account? Log in",
       profileLabel: "You are logged in as",
       remember: "You will stay logged in on this device. Your account is also available on other devices.",
-      logout: "Log out",
+      logout: "Log out", adminOpen: "Open admin page",
       localNote: "Your account is stored on the Arcadia server. Your session stays active on this device for up to 30 days.",
       recoveryTitle: "Your recovery code",
       recoveryDescription: "Save this code somewhere safe. It is shown only when you create the account. You need it if you do not set a password or forget your password.",
@@ -137,6 +138,8 @@
     el("accountProfileLabel").textContent = t("profileLabel");
     el("accountRememberHint").textContent = t("remember");
     logoutButton.textContent = t("logout");
+    adminOpenButton.textContent = t("adminOpen");
+    adminOpenButton.hidden = !loggedIn || currentAccount.username.toLowerCase() !== "admin";
     el("accountLocalNote").textContent = t("localNote");
     el("accountRecoveryTitle").textContent = t("recoveryTitle");
     el("accountRecoveryDescription").textContent = t("recoveryDescription");
@@ -365,6 +368,11 @@
     });
   });
   logoutButton.addEventListener("click", logout);
+  adminOpenButton.addEventListener("click", () => {
+    if (currentAccount && currentAccount.username.toLowerCase() === "admin") {
+      window.location.assign("/admin");
+    }
+  });
   copyRecoveryButton.addEventListener("click", copyRecoveryCode);
   el("languageToggle").addEventListener("click", updateLanguage);
 
