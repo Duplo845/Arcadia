@@ -219,7 +219,7 @@ let snakeBest = 0;
 let snakeState = "ready";
 let snakeTimer = null;
 
-try { snakeBest = Number(localStorage.getItem("arcadia-snake-best") || 0); } catch (_) {}
+try { snakeBest = Number(localStorage.getItem("arcadia-snake-best-v2") || 0); } catch (_) {}
 
 function tr(key) { return translations[language][key]; }
 function renderSnakeStatus() {
@@ -337,10 +337,10 @@ function stepSnake() {
   }
   snake.unshift(head);
   if (eating) {
-    snakeScore += 10;
+    snakeScore += 1;
     if (snakeScore > snakeBest) {
       snakeBest = snakeScore;
-      try { localStorage.setItem("arcadia-snake-best", String(snakeBest)); } catch (_) {}
+      try { localStorage.setItem("arcadia-snake-best-v2", String(snakeBest)); } catch (_) {}
     }
     placeSnakeFood();
     renderSnakeStatus();
