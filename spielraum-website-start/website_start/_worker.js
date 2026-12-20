@@ -358,7 +358,7 @@ async function handleAuth(request, env, diagnostic) {
 
     diagnostic.stage = "admin_scores_list";
     const result = await db.prepare(
-      "SELECT game_scores.game_id, game_scores.user_id, users.username, game_scores.best_score, game_scores.updated_at FROM game_scores JOIN users ON users.id = game_scores.user_id ORDER BY game_scores.game_id ASC, game_scores.best_score DESC, users.username_norm ASC"
+      "SELECT game_scores.game_id, game_scores.user_id, users.username, game_scores.best_score, game_scores.updated_at FROM game_scores JOIN users ON users.id = game_scores.user_id ORDER BY game_scores.game_id ASC, CASE WHEN game_scores.game_id = 'memory-match' THEN game_scores.best_score END ASC, CASE WHEN game_scores.game_id != 'memory-match' THEN game_scores.best_score END DESC, users.username_norm ASC"
     ).all();
     return json({
       ok: true,
