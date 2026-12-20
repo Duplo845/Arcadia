@@ -511,3 +511,13 @@ body.game-immersive {
   font-size: 11px;
 }
 .account-copy:hover { border-color: var(--accent); }
+
+.account-credential-toggle {
+  margin: 0 0 8px;
+  padding: 3px 0;
+  text-align: left;
+  color: var(--accent);
+  font-size: 11px;
+}
+.account-credential-toggle:hover { color: var(--text); }
+.account-credential-toggle[hidden] { display: none !important; }
