@@ -10,7 +10,7 @@ are not stored in D1.
 1. In Cloudflare, open **Workers & Pages → D1 SQL Database** and create a database named `arcadia-accounts`.
 2. Choose the European Union jurisdiction if that option is available and appropriate for your account.
 3. Copy the database UUID.
-4. Run the SQL in `migrations/0001_init.sql` once in that database's SQL console.
+4. Keep the database UUID. The Worker creates its required tables automatically on the first API request, so no SQL import is needed.
 
 ## Connect the existing Worker
 
