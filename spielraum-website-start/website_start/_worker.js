@@ -68,6 +68,17 @@ async function ensureSchema(db) {
         ).bind(Math.floor(Date.now() / 1000))
       ]);
 
+      // Old Memory Match leaderboard values counted matched pairs, not moves.
+      // Discard those incompatible legacy values once before switching to lowest-moves ranking.
+      await db.batch([
+        db.prepare(
+          "DELETE FROM game_scores WHERE game_id = 'memory-match' AND NOT EXISTS (SELECT 1 FROM app_migrations WHERE migration_id = 'memory-match-moves-v1')"
+        ),
+        db.prepare(
+          "INSERT OR IGNORE INTO app_migrations (migration_id, applied_at) VALUES ('memory-match-moves-v1', ?1)"
+        ).bind(Math.floor(Date.now() / 1000))
+      ]);
+
       // Add moderation columns to databases created before the admin panel existed.
       const userInfo = await db.prepare("PRAGMA table_info(users)").all();
       const columns = new Set((userInfo.results || []).map(column => column.name));
