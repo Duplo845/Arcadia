@@ -200,7 +200,7 @@ async function handleAuth(request, env) {
     const user = await currentUser(request, db);
     return user
       ? json({ ok: true, user: { username: user.username } })
-      : json({ ok: false, user: null }, 200, { "Set-Cookie": sessionCookie("", 0) });
+      : json({ ok: true, user: null }, 200, { "Set-Cookie": sessionCookie("", 0) });
   }
 
   if (path === "/api/auth/register" && request.method === "POST") {
