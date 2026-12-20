@@ -47,7 +47,7 @@
       this.soundOn = true;
       this.audio = null;
       this.best = 0;
-      this.bestStorageKey = this.id==="memory-match" ? "arcadia-best-memory-match-moves-v1" : "arcadia-best-"+this.id;
+      this.bestStorageKey = this.id==="memory-match" ? "arcadia-best-memory-match-moves-v1" : this.id==="laser-logic" ? "arcadia-best-laser-logic-moves-v1" : "arcadia-best-"+this.id;
       this.finished = false;
 
       this.section = $("section","play-section extra-game-section");
@@ -321,7 +321,8 @@
       this.setState("over");
       this.startButton.textContent=document.documentElement.lang==="en"?"Play again":"Erneut spielen";
       this.playSound(this.score>0?"win":"bad");
-      const betterBest=this.id==="memory-match"
+      const lowerIsBetter=this.id==="memory-match"||this.id==="laser-logic";
+      const betterBest=lowerIsBetter
         ? (this.best===0 || this.score<this.best)
         : this.score>this.best;
       if(this.score>0 && betterBest){
@@ -809,7 +810,7 @@
       if(col<0||row<0||col>=5||row>=5)return;
       const index=row*5+col;
       this.toggleLight(index);d.hintCell=-1;d.moves++;this.playSound("step");
-      if(d.lights.every(v=>!v)){this.setScore(Math.max(100,1000-d.moves*25));this.burst(W/2,H/2,"#8ee6cb",30);this.finish();}
+      if(d.lights.every(v=>!v)){this.setScore(d.moves);this.burst(W/2,H/2,"#8ee6cb",30);this.finish();}
     }
 
     draw() {
