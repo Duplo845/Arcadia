@@ -386,12 +386,16 @@
         d.platformWidthMin=easy?112:hard?46:76;d.platformWidthMax=easy?145:hard?68:104;
         d.jumpPower=easy?530:hard?500:485;
         const startW=easy?190:hard?132:158;
-        d.platforms=[{x:(W-startW)/2,y:410,w:startW}];
+        d.platforms=[this.makeClimberPlatform((W-startW)/2,410,startW,true)];
         for(let i=1;i<9;i++){
-          const w=rand(d.platformWidthMin,d.platformWidthMax),prev=d.platforms[i-1];
+          const prev=d.platforms[i-1];
+          const shrink=i*(hard?4.5:3.2);
+          const minW=Math.max(hard?34:48,d.platformWidthMin-shrink);
+          const maxW=Math.max(minW+8,d.platformWidthMax-shrink);
+          const w=rand(minW,maxW);
           const maxShift=hard?160:145;
           const x=clamp(prev.x+rand(-maxShift,maxShift),15,W-w-15);
-          d.platforms.push({x,y:410-i*d.platformGap,w});
+          d.platforms.push(this.makeClimberPlatform(x,410-i*d.platformGap,w,i===1));
         }
       }
       if(this.id==="memory-match"){
@@ -727,27 +731,55 @@
       if(p.y<0||p.y>H-20)this.finish();
     }
 
+    makeClimberPlatform(x,y,w,safe=false) {
+      const progress=Math.max(0,this.score||0);
+      const breakChance=Math.min(.42,.28+progress*.00045);
+      return {
+        x,y,w,
+        breakable:!safe&&Math.random()<breakChance,
+        cracking:false,
+        breakTimer:0,
+        broken:false
+      };
+    }
+
     updateClimber(dt) {
       const d=this.data,p=d.player;
       if(this.keys.has("a")||this.keys.has("arrowleft"))p.x-=260*dt;
       if(this.keys.has("d")||this.keys.has("arrowright"))p.x+=260*dt;
-      p.x=(p.x+W)%W;p.vy+=620*dt;p.y+=p.vy*dt;
+      p.x=(p.x+W)%W;
+      for(const q of d.platforms){
+        if(q.cracking&&!q.broken){
+          q.breakTimer-=dt;
+          if(q.breakTimer<=0){
+            q.broken=true;
+            this.burst(q.x+q.w/2,q.y,"#d4b17b",12);
+            this.playSound("bad");
+          }
+        }
+      }
+      p.vy+=620*dt;p.y+=p.vy*dt;
       if(p.vy>0){
-        const landed=d.platforms.find(q=>p.x+15>q.x&&p.x-15<q.x+q.w&&p.y+17>=q.y&&p.y+17-p.vy*dt<=q.y);
-        if(landed){p.y=landed.y-18;p.vy=-(d.jumpPower||440);this.playSound("hit");}
+        const landed=d.platforms.find(q=>!q.broken&&!q.cracking&&p.x+15>q.x&&p.x-15<q.x+q.w&&p.y+17>=q.y&&p.y+17-p.vy*dt<=q.y);
+        if(landed){
+          p.y=landed.y-18;p.vy=-(d.jumpPower||440);this.playSound("hit");
+          if(landed.breakable){landed.cracking=true;landed.breakTimer=.24;}
+        }
       }
       if(p.y<210){
         const shift=210-p.y;p.y=210;d.height+=shift;this.setScore(Math.floor(d.height/5));
         for(const q of d.platforms)q.y+=shift;
         for(let i=0;i<d.platforms.length;i++){
           if(d.platforms[i].y>H+20){
-            const top=d.platforms.reduce((best,q)=>q.y<best.y?q:best,d.platforms[0]);
-            const ramp=Math.min(18,this.score*.06);
-            const minWidth=Math.max(42,(d.platformWidthMin||80)-Math.min(14,this.score*.05));
-            const maxWidth=Math.max(minWidth+12,(d.platformWidthMax||125)-Math.min(18,this.score*.055));
+            const active=d.platforms.filter(q=>!q.broken&&!q.cracking);
+            const top=(active.length?active:d.platforms).reduce((best,q)=>q.y<best.y?q:best,active.length?active[0]:d.platforms[0]);
+            const ramp=Math.min(24,this.score*.085);
+            const shrink=Math.min(52,this.score*.22);
+            const minWidth=Math.max(30,(d.platformWidthMin||80)-shrink*.72);
+            const maxWidth=Math.max(minWidth+7,(d.platformWidthMax||125)-shrink);
             const w=rand(minWidth,maxWidth);
             const x=clamp(top.x+rand(-145,145),15,W-w-15);
-            d.platforms[i]={x,y:top.y-((d.platformGap||64)+ramp),w};
+            d.platforms[i]=this.makeClimberPlatform(x,top.y-((d.platformGap||64)+ramp),w);
           }
         }
       }
@@ -1145,7 +1177,34 @@
       c.shadowBlur=0;this.glow(c,"#ffcb79",15);c.fillStyle="#ffcb79";c.beginPath();c.arc(d.player.x,d.player.y,16,0,Math.PI*2);c.fill();c.fillStyle="#182033";c.fillRect(d.player.x+4,d.player.y-4,4,4);c.shadowBlur=0;
     }
     drawClimber(c,d){
-      d.platforms.forEach((p,i)=>{this.glow(c,"#8ee6cb",8);this.rounded(c,p.x,p.y,p.w,10,5,i%2?"#77b6a5":"#a8dbc8");});
+      d.platforms.forEach((p,i)=>{
+        if(p.broken)return;
+        const shake=p.cracking?Math.sin(this.time*95)*1.8:0;
+        const y=p.y+shake;
+        const progress=p.cracking?1-p.breakTimer/.24:0;
+        c.globalAlpha=p.cracking?1-progress*.35:1;
+        this.glow(c,p.breakable?"#e9bd83":"#8ee6cb",p.cracking?16:8);
+        this.rounded(c,p.x,y,p.w,10,5,p.breakable?"#c99b6b":(i%2?"#77b6a5":"#a8dbc8"));
+        c.shadowBlur=0;
+        if(p.breakable){
+          c.strokeStyle=p.cracking?"#fff0c9":"rgba(74,49,35,.9)";
+          c.lineWidth=p.cracking?2.4:1.8;
+          c.lineCap="round";
+          c.beginPath();
+          const crackX=p.x+p.w*.5;
+          c.moveTo(crackX-9,y+1);
+          c.lineTo(crackX-3,y+4);
+          c.lineTo(crackX-7,y+6);
+          c.lineTo(crackX+2,y+8);
+          c.lineTo(crackX+6,y+5);
+          c.stroke();
+          c.beginPath();
+          c.moveTo(crackX+2,y+8);
+          c.lineTo(crackX+9,y+9);
+          c.stroke();
+        }
+        c.globalAlpha=1;
+      });
       c.shadowBlur=0;this.glow(c,"#ffcb79",14);c.fillStyle="#ffcb79";c.beginPath();c.arc(d.player.x,d.player.y,16,0,Math.PI*2);c.fill();c.shadowBlur=0;
       c.fillStyle="#d2e0fa";c.font="15px system-ui";c.fillText((document.documentElement.lang==="en"?"Height ":"Höhe ")+this.score,65,30);
     }
