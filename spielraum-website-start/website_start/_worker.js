@@ -1,6 +1,5 @@
 const SESSION_COOKIE = "arcadia_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
-const PASSWORD_ITERATIONS = 210000;
 const encoder = new TextEncoder();
 
 let schemaReady = false;
@@ -85,32 +84,6 @@ function randomToken(bytes = 32) {
 async function sha256Hex(value) {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(value)));
   return [...digest].map(byte => byte.toString(16).padStart(2, "0")).join("");
-}
-
-async function deriveSecret(secret, saltBase64, diagnostic = null, label = "secret") {
-  if (diagnostic) diagnostic.substage = label + "_decode_salt";
-  const salt = fromBase64url(saltBase64);
-
-  if (diagnostic) diagnostic.substage = label + "_import_key";
-  // Cloudflare Workers' Web Crypto importKey expects an algorithm object.
-  const material = await crypto.subtle.importKey(
-    "raw",
-    encoder.encode(secret),
-    { name: "PBKDF2" },
-    false,
-    ["deriveBits"]
-  );
-
-  if (diagnostic) diagnostic.substage = label + "_derive_bits";
-  const bits = await crypto.subtle.deriveBits({
-    name: "PBKDF2",
-    salt,
-    iterations: PASSWORD_ITERATIONS,
-    hash: "SHA-256"
-  }, material, 256);
-
-  if (diagnostic) diagnostic.substage = label + "_complete";
-  return base64url(new Uint8Array(bits));
 }
 
 function constantTimeEqual(left, right) {
@@ -227,6 +200,27 @@ async function handleAuth(request, env, diagnostic) {
       : json({ ok: true, user: null }, 200, { "Set-Cookie": sessionCookie("", 0) });
   }
 
+  if (path === "/api/auth/challenge" && request.method === "POST") {
+    diagnostic.stage = "challenge_rate_limit";
+    if (!await rateLimit(db, request, "challenge", 30, 900)) {
+      return json({ ok: false, message: "Zu viele Anfragen. Bitte kurz warten." }, 429);
+    }
+    let body;
+    diagnostic.stage = "challenge_parse_body";
+    try { body = await parseBody(request); } catch {
+      return json({ ok: false, message: "Ungültige Anfrage." }, 400);
+    }
+    const username = typeof body.username === "string" ? body.username.trim() : "";
+    if (!/^[A-Za-z0-9_-]{3,20}$/.test(username)) {
+      return json({ ok: false, message: "Benutzername oder Passwort ist falsch." }, 401);
+    }
+    diagnostic.stage = "challenge_user_lookup";
+    const user = await db.prepare(
+      "SELECT password_salt FROM users WHERE username_norm = ?1"
+    ).bind(username.toLowerCase()).first();
+    return json({ ok: true, passwordSalt: user && user.password_salt ? user.password_salt : null });
+  }
+
   if (path === "/api/auth/register" && request.method === "POST") {
     diagnostic.stage = "register_rate_limit";
     if (!await rateLimit(db, request, "register", 8, 3600)) {
@@ -240,12 +234,18 @@ async function handleAuth(request, env, diagnostic) {
 
     const username = typeof body.username === "string" ? body.username.trim() : "";
     const normalized = username.toLowerCase();
-    const password = typeof body.password === "string" ? body.password : "";
+    const passwordSalt = typeof body.passwordSalt === "string" ? body.passwordSalt : null;
+    const passwordVerifier = typeof body.passwordVerifier === "string" ? body.passwordVerifier : null;
     if (!/^[A-Za-z0-9_-]{3,20}$/.test(username)) {
       return json({ ok: false, message: "Benutzername: 3–20 Zeichen, nur Buchstaben, Zahlen, _ und -." }, 400);
     }
-    if (password && (password.length < 8 || password.length > 128)) {
-      return json({ ok: false, message: "Das Passwort muss 8–128 Zeichen lang sein." }, 400);
+    if ((passwordSalt === null) !== (passwordVerifier === null)) {
+      return json({ ok: false, message: "Ungültige Passwortdaten." }, 400);
+    }
+    if (passwordSalt !== null &&
+        (!/^[A-Za-z0-9_-]{22}$/.test(passwordSalt) ||
+         !/^[A-Za-z0-9_-]{43}$/.test(passwordVerifier))) {
+      return json({ ok: false, message: "Ungültige Passwortdaten." }, 400);
     }
 
     const id = crypto.randomUUID();
@@ -253,14 +253,12 @@ async function handleAuth(request, env, diagnostic) {
     const recoveryCode = randomToken(24);
     const recoverySalt = randomToken(16);
     diagnostic.stage = "register_recovery_hash";
-    const recoveryHash = await deriveSecret(recoveryCode, recoverySalt, diagnostic, "register_recovery");
-    let passwordSalt = null;
-    let passwordHash = null;
+    const recoveryHash = await sha256Hex(recoveryCode);
 
-    if (password) {
-      passwordSalt = randomToken(16);
-      diagnostic.stage = "register_password_hash";
-      passwordHash = await deriveSecret(password, passwordSalt, diagnostic, "register_password");
+    let passwordHash = null;
+    if (passwordVerifier !== null) {
+      diagnostic.stage = "register_password_verifier_hash";
+      passwordHash = await sha256Hex(passwordVerifier);
     }
 
     try {
@@ -298,26 +296,33 @@ async function handleAuth(request, env, diagnostic) {
 
     const username = typeof body.username === "string" ? body.username.trim() : "";
     const credential = typeof body.credential === "string" ? body.credential : "";
-    if (!/^[A-Za-z0-9_-]{3,20}$/.test(username) || !credential || credential.length > 160) {
+    const credentialType = body.credentialType;
+    if (!/^[A-Za-z0-9_-]{3,20}$/.test(username) || !credential || credential.length > 160 ||
+        !["password", "recovery"].includes(credentialType)) {
       return json({ ok: false, message: "Benutzername oder Anmeldenachweis ist falsch." }, 401);
+    }
+    if (credentialType === "password" && !/^[A-Za-z0-9_-]{43}$/.test(credential)) {
+      return json({ ok: false, message: "Benutzername oder Passwort ist falsch." }, 401);
+    }
+    if (credentialType === "recovery" && !/^[A-Za-z0-9_-]{32}$/.test(credential)) {
+      return json({ ok: false, message: "Benutzername oder Wiederherstellungscode ist falsch." }, 401);
     }
 
     diagnostic.stage = "login_user_lookup";
     const user = await db.prepare(
-      "SELECT id, username, password_salt, password_hash, recovery_salt, recovery_hash FROM users WHERE username_norm = ?1"
+      "SELECT id, username, password_salt, password_hash, recovery_hash FROM users WHERE username_norm = ?1"
     ).bind(username.toLowerCase()).first();
 
     let valid = false;
-    if (user) {
+    if (user && credentialType === "password" && user.password_hash && user.password_salt) {
       diagnostic.stage = "login_verify_password";
-      if (user.password_hash && user.password_salt) {
-        const candidate = await deriveSecret(credential, user.password_salt, diagnostic, "login_password");
-        valid = constantTimeEqual(candidate, user.password_hash);
-      }
-      if (!valid && user.recovery_salt && user.recovery_hash) {
-        const recoveryCandidate = await deriveSecret(credential, user.recovery_salt, diagnostic, "login_recovery");
-        valid = constantTimeEqual(recoveryCandidate, user.recovery_hash);
-      }
+      const candidateHash = await sha256Hex(credential);
+      valid = constantTimeEqual(candidateHash, user.password_hash) ||
+        constantTimeEqual(credential, user.password_hash);
+    } else if (user && credentialType === "recovery" && user.recovery_hash) {
+      diagnostic.stage = "login_verify_recovery";
+      const candidateHash = await sha256Hex(credential);
+      valid = constantTimeEqual(candidateHash, user.recovery_hash);
     }
 
     if (!valid) return json({ ok: false, message: "Benutzername oder Anmeldenachweis ist falsch." }, 401);
