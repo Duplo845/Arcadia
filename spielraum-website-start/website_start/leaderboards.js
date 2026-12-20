@@ -77,6 +77,38 @@
     }
   }
 
+  let personalScores = null;
+  let personalScoresRequest = null;
+
+  async function refreshPersonalScores() {
+    if (personalScoresRequest) return personalScoresRequest;
+    personalScoresRequest = (async () => {
+      try {
+        const response = await fetch("/api/leaderboards/personal", {
+          method: "GET",
+          credentials: "same-origin",
+          cache: "no-store",
+          headers: { "Accept": "application/json" }
+        });
+        if (response.status === 401) return null;
+        const data = await response.json();
+        if (!response.ok || data.ok !== true || !data.scores || typeof data.scores !== "object") {
+          throw new Error("PERSONAL_SCORES_REQUEST_FAILED");
+        }
+        personalScores = data.scores;
+        window.dispatchEvent(new CustomEvent("arcadia:personal-scores-updated", {
+          detail: { scores: personalScores }
+        }));
+        return personalScores;
+      } catch (_) {
+        return null;
+      } finally {
+        personalScoresRequest = null;
+      }
+    })();
+    return personalScoresRequest;
+  }
+
   function mount(root = document) {
     const roots = [];
     if (root instanceof Element && root.matches("[data-leaderboard]")) roots.push(root);
@@ -120,6 +152,7 @@
 
       const roots = [...document.querySelectorAll("[data-leaderboard]")];
       await Promise.all(roots.filter(root => root.dataset.leaderboard === gameId).map(refresh));
+      refreshPersonalScores();
       return data;
     } catch (_) {
       document.querySelectorAll("[data-leaderboard]").forEach(root => {
@@ -129,6 +162,18 @@
     }
   }
 
-  window.ArcadiaScores = Object.freeze({ submit, refreshAll: () => mount(), mount });
+  window.ArcadiaScores = Object.freeze({
+    submit,
+    refreshAll: () => mount(),
+    mount,
+    refreshPersonalScores,
+    getPersonalScores: () => personalScores
+  });
   mount();
+  refreshPersonalScores();
+  window.addEventListener("focus", refreshPersonalScores);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) refreshPersonalScores();
+  });
+  window.setInterval(refreshPersonalScores, 60000);
 })();
