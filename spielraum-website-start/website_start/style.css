@@ -559,3 +559,182 @@ body.game-immersive {
 @media (max-width: 520px) {
   .leaderboard-panel { width: min(100% - 20px, 680px); padding: 15px 13px; }
 }
+
+
+/* Arcadia visual refresh */
+:root {
+  --accent: #b7d4ff;
+  --panel: rgba(21, 28, 42, .88);
+  --panel-2: #172235;
+  --line: rgba(160, 190, 235, .19);
+  --muted: #9eacc2;
+}
+body {
+  background:
+    radial-gradient(ellipse at 12% 2%, rgba(80, 120, 190, .17), transparent 34rem),
+    radial-gradient(ellipse at 92% 18%, rgba(71, 168, 145, .10), transparent 30rem),
+    var(--bg);
+}
+.topbar {
+  background: rgba(10, 14, 23, .83);
+  border-bottom-color: rgba(180, 205, 245, .12);
+  backdrop-filter: blur(16px);
+}
+.brand-mark {
+  border-color: rgba(175, 205, 255, .48);
+  color: #e0edff;
+  background: linear-gradient(145deg, #344c70, #1a2a43);
+  box-shadow: 0 0 22px rgba(100, 150, 230, .18);
+}
+.hero {
+  position: relative;
+  isolation: isolate;
+}
+.hero::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: min(64vw, 580px);
+  aspect-ratio: 1;
+  right: -9%;
+  top: -38%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(97, 142, 209, .17), rgba(71, 142, 130, .07) 46%, transparent 70%);
+  filter: blur(14px);
+  pointer-events: none;
+}
+.hero h1 {
+  text-wrap: balance;
+  text-shadow: 0 10px 40px rgba(93, 143, 214, .18);
+}
+.primary-button, .account-button, .language-button, .filter, .snake-action, .text-button, .close-game {
+  transition: transform .18s ease, border-color .18s ease, background .18s ease, box-shadow .18s ease;
+}
+.primary-button:hover, .snake-action:hover, .account-button:hover, .filter:hover {
+  transform: translateY(-2px);
+}
+.game-grid { align-items: stretch; }
+.game-card {
+  position: relative;
+  overflow: hidden;
+  border-color: rgba(160, 190, 235, .16);
+  background: linear-gradient(155deg, rgba(27, 38, 57, .96), rgba(15, 21, 33, .98));
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .13);
+  transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease;
+}
+.game-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(125deg, rgba(164, 202, 255, .12), transparent 40%);
+  transition: opacity .22s ease;
+}
+.game-card:hover {
+  transform: translateY(-5px);
+  border-color: rgba(157, 196, 255, .48);
+  box-shadow: 0 20px 46px rgba(0, 0, 0, .28), 0 0 24px rgba(105, 150, 215, .09);
+}
+.game-card:hover::after { opacity: 1; }
+.game-art {
+  position: relative;
+  overflow: hidden;
+  background-image: linear-gradient(135deg, rgba(255,255,255,.07), transparent 55%);
+}
+.game-art::before {
+  content: "";
+  position: absolute;
+  width: 180px;
+  height: 180px;
+  right: -45px;
+  top: -95px;
+  border-radius: 50%;
+  border: 1px solid rgba(255,255,255,.10);
+  box-shadow: 0 0 0 18px rgba(255,255,255,.025), 0 0 0 38px rgba(255,255,255,.018);
+}
+.art-extra {
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle at 50% 60%, rgba(135, 186, 255, .25), transparent 44%),
+    linear-gradient(145deg, #263c5c, #182335 70%);
+}
+.art-extra .art-symbol {
+  color: #e2efff;
+  font-size: clamp(42px, 6vw, 62px);
+  text-shadow: 0 0 26px rgba(145, 190, 255, .5);
+  animation: arcadiaFloat 3.8s ease-in-out infinite;
+}
+.art-extra-asteroid-drift { background: radial-gradient(circle at 50% 50%, #485b83, #1d2c49 66%); }
+.art-extra-space-defender { background: radial-gradient(circle at 50% 68%, #65466b, #1d263f 70%); }
+.art-extra-cloud-hop { background: linear-gradient(145deg, #3e718c, #283c61); }
+.art-extra-sky-climber { background: linear-gradient(145deg, #3b746c, #253f5a); }
+.art-extra-memory-match, .art-extra-simon-sequence, .art-extra-laser-logic { background: linear-gradient(145deg, #5d568b, #273451); }
+.art-extra-minesweeper { background: linear-gradient(145deg, #666b83, #303b58); }
+.art-extra-mole-mania, .art-extra-bubble-burst { background: linear-gradient(145deg, #766044, #35455c); }
+.art-extra-tower-stack, .art-extra-neon-dash { background: linear-gradient(145deg, #397b7a, #273452); }
+.art-extra-orbit-guard, .art-extra-reaction-rush { background: linear-gradient(145deg, #67528b, #27314c); }
+@keyframes arcadiaFloat { 0%,100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-7px) rotate(3deg); } }
+.play-section {
+  border: 1px solid rgba(150, 184, 231, .13);
+  border-radius: 20px;
+  background: linear-gradient(160deg, rgba(20, 29, 45, .96), rgba(12, 17, 27, .98));
+  box-shadow: 0 24px 70px rgba(0,0,0,.2);
+}
+.extra-game-shell {
+  width: min(100% - 32px, 760px);
+  margin: 0 auto;
+  padding: 18px;
+  border: 1px solid rgba(150, 184, 231, .16);
+  border-radius: 18px;
+  background: rgba(12, 18, 30, .84);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.035), 0 18px 48px rgba(0,0,0,.2);
+}
+.extra-game-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.extra-game-metric {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid rgba(150, 184, 231, .13);
+  border-radius: 11px;
+  background: rgba(31, 45, 68, .68);
+}
+.extra-game-metric span { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .09em; }
+.extra-game-metric strong { color: #e5eeff; font-size: 17px; font-variant-numeric: tabular-nums; }
+.extra-game-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 18 / 11;
+  border: 1px solid rgba(158, 194, 246, .22);
+  border-radius: 13px;
+  background: #0b101b;
+  box-shadow: 0 12px 35px rgba(0,0,0,.3), 0 0 25px rgba(95, 147, 217, .08);
+  touch-action: none;
+  cursor: crosshair;
+}
+.extra-game-controls {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 14px;
+}
+.extra-game-controls .snake-action { min-width: 118px; }
+.extra-game-shell .controls-hint { margin: 13px 0 0; text-align: center; }
+.extra-game-section .leaderboard-panel { margin-top: 18px; }
+@media (max-width: 620px) {
+  .extra-game-shell { width: calc(100% - 18px); padding: 11px; }
+  .extra-game-metrics { gap: 6px; }
+  .extra-game-metric { padding: 8px; }
+  .extra-game-metric span { font-size: 9px; }
+  .extra-game-metric strong { font-size: 15px; }
+  .extra-game-controls { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .extra-game-controls .snake-action { min-width: 0; width: 100%; }
+}
