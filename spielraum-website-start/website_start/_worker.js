@@ -19,6 +19,9 @@ async function ensureSchema(db) {
           recovery_salt TEXT NOT NULL,
           recovery_hash TEXT NOT NULL,
           created_at INTEGER NOT NULL,
+          is_banned INTEGER NOT NULL DEFAULT 0,
+          banned_at INTEGER,
+          ban_reason TEXT,
           CHECK (
             (password_salt IS NULL AND password_hash IS NULL)
             OR
@@ -41,6 +44,25 @@ async function ensureSchema(db) {
         )`),
         db.prepare("CREATE INDEX IF NOT EXISTS idx_auth_attempts_rate ON auth_attempts(ip_hash, action, attempted_at)")
       ]);
+
+      // Add moderation columns to databases created before the admin panel existed.
+      const userInfo = await db.prepare("PRAGMA table_info(users)").all();
+      const columns = new Set((userInfo.results || []).map(column => column.name));
+      const migrations = [
+        ["is_banned", "INTEGER NOT NULL DEFAULT 0"],
+        ["banned_at", "INTEGER"],
+        ["ban_reason", "TEXT"]
+      ];
+      for (const [column, definition] of migrations) {
+        if (columns.has(column)) continue;
+        try {
+          await db.prepare(`ALTER TABLE users ADD COLUMN ${column} ${definition}`).run();
+        } catch (error) {
+          const refreshed = await db.prepare("PRAGMA table_info(users)").all();
+          const nowPresent = new Set((refreshed.results || []).map(entry => entry.name));
+          if (!nowPresent.has(column)) throw error;
+        }
+      }
       schemaReady = true;
     })();
   }
@@ -116,6 +138,13 @@ function originAllowed(request) {
   }
 }
 
+function isAdminUser(user, env) {
+  const configuredUsername = typeof env.ARCADIA_ADMIN_USERNAME === "string"
+    ? env.ARCADIA_ADMIN_USERNAME.trim().toLowerCase()
+    : "";
+  return Boolean(user && configuredUsername && user.username.toLowerCase() === configuredUsername);
+}
+
 async function parseBody(request) {
   const length = Number(request.headers.get("Content-Length") || 0);
   if (length > 4096) throw new Error("BODY_TOO_LARGE");
@@ -161,7 +190,7 @@ async function currentUser(request, db) {
   const tokenHash = await sha256Hex(token);
   const now = Math.floor(Date.now() / 1000);
   return db.prepare(
-    "SELECT users.id, users.username FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.token_hash = ?1 AND sessions.expires_at > ?2"
+    "SELECT users.id, users.username FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.token_hash = ?1 AND sessions.expires_at > ?2 AND COALESCE(users.is_banned, 0) = 0"
   ).bind(tokenHash, now).first();
 }
 
@@ -199,6 +228,100 @@ async function handleAuth(request, env, diagnostic) {
     return user
       ? json({ ok: true, user: { username: user.username } })
       : json({ ok: true, user: null }, 200, { "Set-Cookie": sessionCookie("", 0) });
+  }
+
+  if (path === "/api/auth/admin/accounts" && request.method === "GET") {
+    diagnostic.stage = "admin_accounts_authorize";
+    const admin = await currentUser(request, db);
+    if (!isAdminUser(admin, env)) return json({ ok: false, message: "Kein Zugriff." }, 403);
+
+    diagnostic.stage = "admin_accounts_list";
+    const result = await db.prepare(
+      "SELECT id, username, created_at, is_banned, banned_at, ban_reason FROM users ORDER BY created_at ASC"
+    ).all();
+    return json({
+      ok: true,
+      accounts: (result.results || []).map(account => ({
+        id: account.id,
+        username: account.username,
+        createdAt: account.created_at,
+        isBanned: Boolean(account.is_banned),
+        bannedAt: account.banned_at,
+        banReason: account.ban_reason
+      }))
+    });
+  }
+
+  if (path.startsWith("/api/auth/admin/") && request.method === "POST") {
+    diagnostic.stage = "admin_action_origin";
+    const origin = request.headers.get("Origin");
+    if (!origin || !originAllowed(request)) {
+      return json({ ok: false, message: "Ungültige Anfrage." }, 403);
+    }
+
+    diagnostic.stage = "admin_action_authorize";
+    const admin = await currentUser(request, db);
+    if (!isAdminUser(admin, env)) return json({ ok: false, message: "Kein Zugriff." }, 403);
+
+    let body;
+    diagnostic.stage = "admin_action_parse_body";
+    try { body = await parseBody(request); } catch {
+      return json({ ok: false, message: "Ungültige Anfrage." }, 400);
+    }
+
+    const userId = typeof body.userId === "string" ? body.userId : "";
+    if (!/^[0-9a-f-]{36}$/i.test(userId)) {
+      return json({ ok: false, message: "Ungültiges Konto." }, 400);
+    }
+
+    diagnostic.stage = "admin_action_target_lookup";
+    const target = await db.prepare(
+      "SELECT id, username FROM users WHERE id = ?1"
+    ).bind(userId).first();
+    if (!target) return json({ ok: false, message: "Konto nicht gefunden." }, 404);
+    if (isAdminUser(target, env)) {
+      return json({ ok: false, message: "Das Admin-Konto kann hier nicht verändert werden." }, 403);
+    }
+
+    const now = Math.floor(Date.now() / 1000);
+    if (path === "/api/auth/admin/ban") {
+      const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+      if (reason.length > 200) return json({ ok: false, message: "Der Sperrgrund ist zu lang." }, 400);
+      diagnostic.stage = "admin_ban_account";
+      await db.batch([
+        db.prepare("UPDATE users SET is_banned = 1, banned_at = ?1, ban_reason = ?2 WHERE id = ?3")
+          .bind(now, reason || null, userId),
+        db.prepare("DELETE FROM sessions WHERE user_id = ?1").bind(userId)
+      ]);
+      return json({ ok: true });
+    }
+
+    if (path === "/api/auth/admin/unban") {
+      diagnostic.stage = "admin_unban_account";
+      await db.prepare(
+        "UPDATE users SET is_banned = 0, banned_at = NULL, ban_reason = NULL WHERE id = ?1"
+      ).bind(userId).run();
+      return json({ ok: true });
+    }
+
+    if (path === "/api/auth/admin/delete") {
+      const confirmation = typeof body.confirmUsername === "string" ? body.confirmUsername : "";
+      if (confirmation !== target.username) {
+        return json({ ok: false, message: "Die Bestätigung stimmt nicht überein." }, 400);
+      }
+      diagnostic.stage = "admin_delete_account";
+      await db.batch([
+        db.prepare("DELETE FROM sessions WHERE user_id = ?1").bind(userId),
+        db.prepare("DELETE FROM users WHERE id = ?1").bind(userId)
+      ]);
+      return json({ ok: true });
+    }
+
+    return json({ ok: false, message: "Admin-Aktion nicht gefunden." }, 404);
+  }
+
+  if (path.startsWith("/api/auth/admin/")) {
+    return json({ ok: false, message: "Methode nicht erlaubt." }, 405);
   }
 
   if (path === "/api/auth/challenge" && request.method === "POST") {
@@ -239,6 +362,12 @@ async function handleAuth(request, env, diagnostic) {
     const passwordVerifier = typeof body.passwordVerifier === "string" ? body.passwordVerifier : null;
     if (!/^[A-Za-z0-9_-]{3,20}$/.test(username)) {
       return json({ ok: false, message: "Benutzername: 3–20 Zeichen, nur Buchstaben, Zahlen, _ und -." }, 400);
+    }
+    const reservedAdminName = typeof env.ARCADIA_ADMIN_USERNAME === "string"
+      ? env.ARCADIA_ADMIN_USERNAME.trim().toLowerCase()
+      : "";
+    if (reservedAdminName && normalized === reservedAdminName) {
+      return json({ ok: false, message: "Dieser Benutzername ist reserviert." }, 409);
     }
     if ((passwordSalt === null) !== (passwordVerifier === null)) {
       return json({ ok: false, message: "Ungültige Passwortdaten." }, 400);
@@ -311,8 +440,12 @@ async function handleAuth(request, env, diagnostic) {
 
     diagnostic.stage = "login_user_lookup";
     const user = await db.prepare(
-      "SELECT id, username, password_salt, password_hash, recovery_hash FROM users WHERE username_norm = ?1"
+      "SELECT id, username, password_salt, password_hash, recovery_hash, is_banned FROM users WHERE username_norm = ?1"
     ).bind(username.toLowerCase()).first();
+
+    if (user && user.is_banned) {
+      return json({ ok: false, message: "Dieses Konto wurde gesperrt." }, 403);
+    }
 
     let valid = false;
     if (user && credentialType === "password" && user.password_hash && user.password_salt) {
@@ -350,6 +483,27 @@ async function handleAuth(request, env, diagnostic) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+
+    if (url.pathname === "/admin" || url.pathname === "/admin.html") {
+      if (!env.DB || !env.ASSETS || !["GET", "HEAD"].includes(request.method)) {
+        return new Response("Not Found", { status: 404 });
+      }
+      try {
+        await ensureSchema(env.DB);
+        const user = await currentUser(request, env.DB);
+        if (!isAdminUser(user, env)) return new Response("Not Found", { status: 404 });
+        const assetUrl = new URL(request.url);
+        assetUrl.pathname = "/admin.html";
+        return env.ASSETS.fetch(new Request(assetUrl.toString(), request));
+      } catch (error) {
+        console.error("Arcadia admin page failure", {
+          name: error && error.name ? error.name : "Error",
+          message: error && error.message ? error.message : String(error)
+        });
+        return new Response("Admin-Seite gerade nicht verfügbar.", { status: 503 });
+      }
+    }
+
     if (url.pathname.startsWith("/api/auth/")) {
       const diagnostic = { stage: "request_dispatch" };
       try {
