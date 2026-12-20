@@ -1,0 +1,48 @@
+# Arcadia Leaderboards
+
+Arcadia uses one shared leaderboard system for every game. The server stores one personal best per user and game, and the public endpoint returns the top 10 active accounts.
+
+## Current game IDs
+
+- Snake: `snake`
+- Road Hopper: `road-hopper`
+
+Use a permanent lowercase game ID containing only letters, numbers, and hyphens. Do not change an ID after scores have been collected.
+
+## Add a leaderboard panel to a future game
+
+Add this markup inside the game's section:
+
+```html
+<section class="leaderboard-panel" data-leaderboard="my-game-id">
+  <div class="leaderboard-heading">
+    <h3>Leaderboard</h3>
+  </div>
+  <ol data-leaderboard-entries></ol>
+  <p class="leaderboard-status" data-leaderboard-status aria-live="polite"></p>
+</section>
+```
+
+The shared `leaderboards.js` file automatically loads and renders the top 10 entries for every element with `data-leaderboard`.
+
+## Submit a score
+
+When a game run has ended and its final score is known, call:
+
+```js
+window.ArcadiaScores.submit("my-game-id", finalScore);
+```
+
+Scores must be non-negative integers. The API accepts values up to 1,000,000,000. Players must be logged in to submit a score; the public leaderboard can be viewed without logging in.
+
+Only call this once per completed run, not on every frame or score update. The database keeps the highest score for that user and game, so a lower result never replaces a personal best.
+
+For elements added dynamically after page load, call:
+
+```js
+window.ArcadiaScores.mount(gameContainer);
+```
+
+## Current limitations
+
+The browser submits the completed score to the API, which validates its format, range, user session, and submission rate. Because the game itself runs in the browser, a determined player could still alter client-side game state or submit a fabricated score. A fully cheat-resistant competitive leaderboard would require server-authoritative game simulation or replay verification.
