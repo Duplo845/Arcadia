@@ -10,7 +10,7 @@
     { id:"cloud-hop", name:"Cloud Hop", hint:"Klicke, tippe oder drücke Leertaste, um zu fliegen.", hintEn:"Click, tap or press Space to flap.", category:"arcade" },
     { id:"sky-climber", name:"Sky Climber", hint:"Mit A/D oder Pfeiltasten bewegen. Touch: Tippe links oder rechts auf das Feld.", hintEn:"Move with A/D or arrows. Touch: tap the left or right side of the field.", category:"arcade" },
     { id:"memory-match", name:"Memory Match", hint:"Finde alle acht Paare mit möglichst wenigen Zügen.", hintEn:"Find all eight pairs in as few moves as possible.", category:"puzzle" },
-    { id:"minesweeper", name:"Minesweeper", hint:"Klicke Felder auf. Rechtsklick setzt eine Markierung.", hintEn:"Reveal tiles. Right-click to place a flag.", category:"puzzle" },
+    { id:"minesweeper", name:"Minesweeper", hint:"Klicke Felder auf. Rechtsklick oder die Markieren-Taste setzt eine Flagge.", hintEn:"Reveal tiles. Right-click or use the Marking button to place a flag.", category:"puzzle" },
     { id:"simon-sequence", name:"Simon Sequence", hint:"Merke dir die Farbreihenfolge und wiederhole sie mit 1–4.", hintEn:"Remember the color sequence and repeat it with 1–4.", category:"puzzle" },
     { id:"mole-mania", name:"Mole Mania", hint:"Klicke die Maulwürfe, bevor sie wieder verschwinden.", hintEn:"Click the moles before they disappear.", category:"arcade" },
     { id:"bubble-burst", name:"Bubble Burst", hint:"Lass in 30 Sekunden so viele Blasen wie möglich platzen.", hintEn:"Pop as many bubbles as possible in 30 seconds.", category:"arcade" },
@@ -166,7 +166,7 @@
     reset() {
       if(this.raf) cancelAnimationFrame(this.raf);
       this.raf=0; this.time=0; this.lastFrame=0; this.finished=false;
-      this.keys.clear(); this.particles=[]; this.mineFlagMode=false; this.setScore(0); this.setState("ready");
+      this.keys.clear(); this.particles=[]; this.mineFlagMode=false; if(this.flagButton)this.flagButton.textContent=document.documentElement.lang==="en"?"Marking: Off":"Markieren: Aus"; this.setScore(0); this.setState("ready");
       this.bestNode.textContent=this.best.toLocaleString("de-DE");
       this.startButton.textContent="Starten";
       this.pauseButton.textContent="Pause";
