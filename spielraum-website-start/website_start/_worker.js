@@ -486,16 +486,30 @@ export default {
     const url = new URL(request.url);
 
     if (["/admin", "/admin.html", "/admin.css", "/admin.js"].includes(url.pathname)) {
-      if (!env.DB || !env.ASSETS || !["GET", "HEAD"].includes(request.method)) {
+      if (!env.ASSETS || !["GET", "HEAD"].includes(request.method)) {
         return new Response("Not Found", { status: 404 });
       }
+
+      // CSS and JavaScript contain no account data; serve them as ordinary static assets.
+      if (url.pathname === "/admin.css" || url.pathname === "/admin.js") {
+        return env.ASSETS.fetch(request);
+      }
+
+      if (!env.DB) return new Response("Not Found", { status: 404 });
       try {
         await ensureSchema(env.DB);
         const user = await currentUser(request, env.DB);
         if (!isAdminUser(user, env)) return new Response("Not Found", { status: 404 });
+
+        // Cloudflare's default HTML handling redirects /admin.html to /admin.
+        // Fetch /admin directly so the asset binding resolves admin.html without a redirect loop.
         const assetUrl = new URL(request.url);
-        assetUrl.pathname = "/admin.html";
-        return env.ASSETS.fetch(new Request(assetUrl.toString(), request));
+        assetUrl.pathname = "/admin";
+        const assetRequest = new Request(assetUrl.toString(), {
+          method: request.method,
+          headers: request.headers
+        });
+        return env.ASSETS.fetch(assetRequest);
       } catch (error) {
         console.error("Arcadia admin page failure", {
           name: error && error.name ? error.name : "Error",
