@@ -47,6 +47,7 @@
       this.soundOn = true;
       this.audio = null;
       this.best = 0;
+      this.bestStorageKey = this.id==="memory-match" ? "arcadia-best-memory-match-moves-v1" : "arcadia-best-"+this.id;
       this.finished = false;
 
       this.section = $("section","play-section extra-game-section");
@@ -119,7 +120,7 @@
       document.addEventListener("keyup",e=>this.keys.delete(e.key.toLowerCase()));
       window.addEventListener("blur",()=>{if(this.state==="running")this.pause();});
       if(window.ArcadiaScores) window.ArcadiaScores.mount(this.leaderboard);
-      try { this.best=Number(localStorage.getItem("arcadia-best-"+this.id)||0); } catch(_){}
+      try { this.best=Number(localStorage.getItem(this.bestStorageKey)||0); } catch(_){}
       this.reset();
       this.updateLanguage();
       document.getElementById("languageToggle").addEventListener("click",()=>this.updateLanguage());
@@ -309,10 +310,13 @@
       this.setState("over");
       this.startButton.textContent=document.documentElement.lang==="en"?"Play again":"Erneut spielen";
       this.playSound(this.score>0?"win":"bad");
-      if(this.score>this.best){
+      const betterBest=this.id==="memory-match"
+        ? (this.best===0 || this.score<this.best)
+        : this.score>this.best;
+      if(this.score>0 && betterBest){
         this.best=this.score;
         this.bestNode.textContent=this.best.toLocaleString("de-DE");
-        try{localStorage.setItem("arcadia-best-"+this.id,String(this.best));}catch(_){}
+        try{localStorage.setItem(this.bestStorageKey,String(this.best));}catch(_){}
       }
       if(window.ArcadiaScores && this.score>0) {
         window.ArcadiaScores.submit(this.id,this.score);
@@ -323,7 +327,7 @@
       this.draw();
     }
 
-    frame(timestamp) {
+        frame(timestamp) {
       if(this.state!=="running") return;
       const dt=this.lastFrame?Math.min(.04,(timestamp-this.lastFrame)/1000):0;
       this.lastFrame=timestamp;
