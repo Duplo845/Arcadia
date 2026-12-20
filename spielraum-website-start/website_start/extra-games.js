@@ -5,7 +5,7 @@
   const H = 460;
   const GAME_DEFS = [
     { id:"brick-breaker", name:"Brick Breaker", hint:"Bewege den Schläger mit Maus, Touch oder A/D. Leertaste startet.", hintEn:"Move the paddle with mouse, touch or A/D. Space starts.", category:"arcade" },
-    { id:"asteroid-drift", name:"Asteroid Drift", hint:"A/D oder ←/→ drehen, W/↑ Schub, S/↓ bremsen, Leertaste schießt. Handy/iPad: Pfeiltasten; Tippen ins Spielfeld schießt.", hintEn:"A/D rotate, W thrusts, Space fires. Touch: tap left/right to turn, center to thrust and fire.", category:"arcade" },
+    { id:"asteroid-drift", name:"Asteroid Drift", hint:"A/D oder ←/→ drehen, W/↑ Schub, S/↓ bremsen, Leertaste schießt. Handy/iPad: Pfeiltasten; Tippen ins Spielfeld schießt.", hintEn:"A/D or ←/→ rotate, W/↑ thrust, S/↓ brake, Space fires. On mobile/tablet use the arrow pad; tap the field to shoot.", category:"arcade" },
     { id:"space-defender", name:"Space Defender", hint:"A/D oder Pfeiltasten bewegen, Leertaste schießt. Touch: Tippe auf deine gewünschte Position zum Bewegen und Schießen.", hintEn:"Move with A/D or arrows and shoot with Space. Touch: tap where you want to move and shoot.", category:"arcade" },
     { id:"cloud-hop", name:"Cloud Hop", hint:"Klicke, tippe oder drücke Leertaste, um zu fliegen.", hintEn:"Click, tap or press Space to flap.", category:"arcade" },
     { id:"sky-climber", name:"Sky Climber", hint:"Mit A/D oder Pfeiltasten bewegen. Touch: Tippe links oder rechts auf das Feld.", hintEn:"Move with A/D or arrows. Touch: tap the left or right side of the field.", category:"arcade" },
@@ -16,7 +16,7 @@
     { id:"bubble-burst", name:"Bubble Burst", hint:"Lass in 30 Sekunden so viele Blasen wie möglich platzen.", hintEn:"Pop as many bubbles as possible in 30 seconds.", category:"arcade" },
     { id:"tower-stack", name:"Tower Stack", hint:"Setze den beweglichen Block möglichst genau auf den Turm. Jeder platzierte Block gibt einen Punkt.", hintEn:"Click or press Space to drop the moving block.", category:"arcade" },
     { id:"neon-dash", name:"Neon Dash", hint:"Springe mit Leertaste, W oder Klick über Hindernisse.", hintEn:"Jump with Space, W or click to avoid obstacles.", category:"arcade" },
-    { id:"orbit-guard", name:"Orbit Guard", hint:"Verteidige den Planeten: Fange rote Kugeln mit deinem grünen Satelliten auf dem Ring ab. Jede verpasste Kugel kostet ein Leben.", hintEn:"You are the green dot on the ring. Use A/D, arrows or taps to orbit the planet and avoid the red dots.", category:"arcade" },
+    { id:"orbit-guard", name:"Orbit Guard", hint:"Verteidige den Planeten: Fange rote Kugeln mit deinem grünen Satelliten auf dem Ring ab. Jede verpasste Kugel kostet ein Leben.", hintEn:"Defend the planet: intercept red orbs with your green satellite on the ring. Every orb that gets through costs one life.", category:"arcade" },
     { id:"reaction-rush", name:"Reaction Rush", hint:"Warte auf GRÜN und klicke so schnell wie möglich. Nicht zu früh!", hintEn:"Wait for GREEN and click as fast as possible. Not too early!", category:"puzzle" },
     { id:"laser-logic", name:"Laser Logic", hint:"Klicke ein Feld: Es schaltet sich selbst und seine direkten Nachbarn um. Ziel: alle Felder ausschalten. Der Hinweis-Button zeigt einen Lösungszug.", hintEn:"Click a tile: it toggles itself and its direct neighbors. Goal: turn every light off. The Hint button reveals a valid move.", category:"puzzle" }
   ];
