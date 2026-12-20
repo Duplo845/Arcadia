@@ -131,9 +131,9 @@
       const en=document.documentElement.lang==="en";
       this.hint.textContent=en?this.def.hintEn:this.def.hint;
       this.closeButton.textContent=en?"Close ×":"Schließen ×";
-      this.metricLabels[0].textContent=en?"Score":"Punkte";
+      this.metricLabels[0].textContent=this.id==="memory-match"?(en?"Moves":"Züge"):(en?"Score":"Punkte");
       this.metricLabels[1].textContent="Status";
-      this.metricLabels[2].textContent=en?"Best":"Rekord";
+      this.metricLabels[2].textContent=this.id==="memory-match"?(en?"Fewest":"Wenigste"):(en?"Best":"Rekord");
       this.startButton.textContent=en?(this.state==="over"?"Play again":this.state==="paused"?"Resume":"Start"):this.state==="over"?"Erneut spielen":this.state==="paused"?"Weiter":"Starten";
       this.hintButton.textContent=en?"Hint":"Hinweis";
       this.pauseButton.textContent="Pause";
