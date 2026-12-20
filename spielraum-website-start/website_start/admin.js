@@ -176,7 +176,22 @@
   function gameLabel(gameId) {
     const labels = {
       snake: "Snake",
-      "road-hopper": "Road Hopper"
+      "road-hopper": "Road Hopper",
+      "brick-breaker": "Brick Breaker",
+      "asteroid-drift": "Asteroid Drift",
+      "space-defender": "Space Defender",
+      "cloud-hop": "Cloud Hop",
+      "sky-climber": "Sky Climber",
+      "memory-match": "Memory Match",
+      minesweeper: "Minesweeper",
+      "simon-sequence": "Simon Sequence",
+      "mole-mania": "Mole Mania",
+      "bubble-burst": "Bubble Burst",
+      "tower-stack": "Tower Stack",
+      "neon-dash": "Neon Dash",
+      "orbit-guard": "Orbit Guard",
+      "reaction-rush": "Reaction Rush",
+      "laser-logic": "Laser Logic"
     };
     return labels[gameId] || gameId;
   }
