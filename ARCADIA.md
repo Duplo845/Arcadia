@@ -18,7 +18,7 @@ Arcadia ist eine browserbasierte Spielesammlung mit einer zweisprachigen (Deutsc
 
 ## Aktueller Spielebestand
 
-Die aktuelle `extra-games.js` enthält **19 zusätzliche Spiele**:
+Die aktuelle `extra-games.js` enthält **20 zusätzliche Spiele**:
 
 1. Brick Breaker (`brick-breaker`)
 2. Asteroid Drift (`asteroid-drift`)
@@ -41,7 +41,7 @@ Die aktuelle `extra-games.js` enthält **19 zusätzliche Spiele**:
 19. Prism Maze (`prism-maze`)
 20. Orbit Courier (`orbit-courier`)
 
-**Korrektur zur Zählung:** Die Liste oben enthält 20 Einträge. Zusätzlich gibt es die Kernspiele Snake, Road Hopper, 2048 und Pong. Die Gesamtzahl ist daher aktuell 24 Spiele, sofern alle Einträge in der Website-Bibliothek eingebunden sind. Vor einer öffentlichen Aussage zur Spielanzahl die Bibliothek in `index.html` und `script.js` prüfen.
+Zusätzlich gibt es die vier Kernspiele Snake, Road Hopper, 2048 und Pong. Damit sind im Quellcode 24 Spiele beschrieben. Vor einer öffentlichen Aussage zur Spielanzahl die tatsächliche Einbindung in `index.html` und `script.js` prüfen.
 
 ## Wichtige Dateien
 
