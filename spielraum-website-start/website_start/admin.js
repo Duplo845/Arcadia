@@ -229,20 +229,12 @@
       const meta = document.createElement("p");
       meta.className = "account-meta";
       meta.textContent = gameLabel(score.gameId) + " · " +
-        (score.gameId === "memory-match" ? "Züge: " : "Highscore: ") +
+        (score.gameId === "memory-match" || score.gameId === "laser-logic" ? "Züge: " : "Highscore: ") +
         Number(score.score).toLocaleString("de-DE");
       const date = document.createElement("p");
       date.className = "account-meta";
       date.textContent = "Zuletzt verbessert: " + dateLabel(score.updatedAt);
-      if (score.gameId === "laser-logic") {
-        const hints = document.createElement("p");
-        hints.className = "account-meta";
-        hints.textContent = score.hintUsed === true ? "Hinweise benutzt" :
-          score.hintUsed === false ? "Ohne Hinweise" : "Hinweis-Status unbekannt";
-        info.append(title, meta, hints, date);
-      } else {
-        info.append(title, meta, date);
-      }
+      info.append(title, meta, date);
 
       const actions = document.createElement("div");
       actions.className = "account-actions";
