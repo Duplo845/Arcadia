@@ -1056,7 +1056,10 @@
       game.section.hidden=false;
       game.section.scrollIntoView({behavior:"smooth",block:"start"});
       game.draw();
-      if(window.ArcadiaScores)window.ArcadiaScores.mount(game.leaderboard);
+      if(window.ArcadiaScores){
+        window.ArcadiaScores.load(game.leaderboardGroup||game.leaderboard);
+        window.ArcadiaScores.refreshPersonalScores();
+      }
     });
   });
 })();
