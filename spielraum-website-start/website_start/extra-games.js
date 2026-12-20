@@ -20,7 +20,7 @@
     { id:"reaction-rush", name:"Reaction Rush", hint:"Warte auf GRÜN und klicke so schnell wie möglich. Nicht zu früh!", hintEn:"Wait for GREEN and click as fast as possible. Not too early!", category:"puzzle" },
     { id:"laser-logic", name:"Laser Logic", hint:"Klicke ein Feld: Es schaltet sich selbst und seine direkten Nachbarn um. Ziel: alle Felder ausschalten. Der Hinweis-Button zeigt einen Lösungszug.", hintEn:"Click a tile: it toggles itself and its direct neighbors. Goal: turn every light off. The Hint button reveals a valid move.", category:"puzzle" },
     { id:"lunar-lander", name:"Lunar Lander", hint:"Halte Schub, balanciere seitlich und lande sanft auf der Plattform. Pfeile/WASD oder Touch.", hintEn:"Use thrust and balance sideways to land gently on the pad. Arrows/WASD or touch.", category:"arcade" },
-    { id:"tidal-sorter", name:"Tidal Sorter", hint:"Bewege den Fangkorb mit A/D oder ←/→. Sammle nur die oben markierte Farbe. Mit Leertaste wechselst du die Fangfarbe. Die Kugeln driften seitlich und vier Fehler beenden die Runde.", hintEn:"Move the catcher with A/D or ←/→. Collect only the color marked at the top. Press Space to switch colors. Orbs drift sideways; four mistakes end the run.", category:"arcade" },
+    { id:"tidal-sorter", name:"Tidal Sorter", hint:"Bewege den Fangkorb mit A/D oder ←/→. Sammle nur die oben markierte Farbe. Die Zielfarbe wechselt regelmäßig automatisch; mit Leertaste oder Tippen auf die Farbanzeige kannst du früher wechseln.", hintEn:"Move the catcher with A/D or ←/→. Collect only the color marked at the top. The target color changes automatically; press Space or tap a color chip to switch early.", category:"arcade" },
     { id:"rail-switch", name:"Rail Switch", hint:"Weiche den Zügen auf drei Gleisen aus. Wechsle mit ←/→ oder A/D die Spur; auf Touch-Geräten direkt auf ein Gleis tippen.", hintEn:"Dodge trains on three tracks. Switch lanes with ←/→ or A/D; on touch devices, tap a track.", category:"arcade" },
     { id:"prism-maze", name:"Prism Maze", hint:"Der Laser startet links und muss den Kristall rechts erreichen. Klicke die sechs Spiegel, um sie zwischen / und \\ zu drehen. Der leuchtende Strahl zeigt sofort deinen Weg.", hintEn:"The laser starts on the left and must reach the crystal on the right. Click the six mirrors to rotate them between / and \\. The glowing beam previews your route.", category:"puzzle" },
     { id:"orbit-courier", name:"Orbit Courier", hint:"Sammle goldene Pakete auf drei Umlaufbahnen und weiche roten Minen aus. ←/→ bewegt dich um den Planeten, ↑/↓ wechselt die Umlaufbahn.", hintEn:"Collect golden parcels across three orbital lanes and avoid red mines. ←/→ moves around the planet; ↑/↓ switches orbit lanes.", category:"arcade" }
@@ -28,7 +28,7 @@
 
   const COLORS = ["#8ee6cb", "#81a9ff", "#ffcb79", "#ff8ba7", "#c5a0ff"];
   const PRISM_LAYOUT = [{x:180,y:230},{x:180,y:104},{x:540,y:104},{x:540,y:356},{x:300,y:356},{x:300,y:230}];
-  const PRISM_SOLUTION = [0,0,1,1,1,0];
+  const PRISM_SOLUTION = [0,0,1,0,1,0];
   const ORBIT_RADII = [82,146,210];
   const DIFFICULTIES = ["easy", "medium", "hard"];
   const DIFFICULTY_LABELS = {
@@ -360,10 +360,10 @@
           }
           break;
         case "lunar-lander": d.ship={x:360,y:90,vx:rand(-25,25),vy:0,angle:0};d.fuel=100;d.pad={x:rand(230,470),w:this.difficulty==="easy"?120:this.difficulty==="hard"?70:92};d.wind=rand(-15,15);d.touchThrust=false;d.soundAt=0;break;
-        case "tidal-sorter": d.basket=360;d.items=[];d.spawn=.5;d.remaining=45;d.color=0;d.mistakes=0;d.combo=0;d.maxMistakes=4;d.colors=["#8ee6cb","#ff8ba7","#ffcb79"];break;
+        case "tidal-sorter": d.basket=360;d.items=[];d.spawn=.5;d.remaining=45;d.color=0;d.mistakes=0;d.combo=0;d.maxMistakes=4;d.colorTimer=8;d.colorInterval=8;d.colors=["#8ee6cb","#ff8ba7","#ffcb79"];break;
         case "rail-switch": d.lane=1;d.trains=[];d.spawn=.8;d.distance=0;d.speed=235;d.switchFlash=0;d.flashLane=1;break;
         case "prism-maze": d.mirrors=PRISM_SOLUTION.slice();d.target=PRISM_SOLUTION.slice();d.moves=0;d.time=0;d.lastMirror=-1;break;
-        case "orbit-courier": d.angle=-Math.PI/2;d.lane=1;d.items=[];d.spawn=.7;d.center={x:360,y:230};d.radii=ORBIT_RADII.slice();d.lives=3;d.speed=2.5;d.trail=[];d.combo=0;break;
+        case "orbit-courier": d.angle=-Math.PI/2;d.lane=1;d.items=[];d.spawn=.7;d.center={x:360,y:230};d.radii=ORBIT_RADII.slice();d.lives=3;d.speed=2.5;d.trail=[];d.combo=0;d.delivered=0;break;
       }
       this.applyDifficultySettings();
       this.updateScoreDisplay();
@@ -460,7 +460,7 @@
       if(this.id==="lunar-lander"){d.gravity=easy?65:hard?115:88;d.thrust=easy?150:hard?125:138;d.soundAt=0;}
       if(this.id==="tidal-sorter"){
         d.fallSpeed=easy?165:hard?270:215;d.spawnMin=easy?.66:hard?.29:.42;d.spawnMax=easy?1.02:hard?.52:.7;
-        d.maxMistakes=easy?6:hard?3:4;d.drift=easy?12:hard?48:30;d.spawn=rand(d.spawnMin,d.spawnMax);
+        d.maxMistakes=easy?6:hard?3:4;d.drift=easy?12:hard?48:30;d.colorInterval=easy?13:hard?5:8;d.colorTimer=d.colorInterval;d.spawn=rand(d.spawnMin,d.spawnMax);
       }
       if(this.id==="rail-switch"){
         d.speed=easy?185:hard?300:235;d.acceleration=easy?1.8:hard?4.8:3;d.spawnMin=easy?1.15:hard?.56:.78;d.spawnMax=easy?1.55:hard?.98:1.18;d.spawn=rand(d.spawnMin,d.spawnMax);
@@ -622,7 +622,7 @@
       if(this.id==="asteroid-drift" && key===" ") this.fireAsteroid();
       if(this.id==="simon-sequence" && /^[1-4]$/.test(key)) this.simonPick(Number(key)-1);
       if(this.id==="reaction-rush" && key===" ") this.reactionClick();
-      if(this.id==="tidal-sorter"&&key===" ")this.data.color=(this.data.color+1)%3;
+      if(this.id==="tidal-sorter"&&key===" "&&!e.repeat){this.data.color=(this.data.color+1)%3;this.data.colorTimer=this.data.colorInterval;}
       if(this.id==="lunar-lander"){if(key==="arrowleft"||key==="a")this.data.ship.angle=-.48;if(key==="arrowright"||key==="d")this.data.ship.angle=.48;}
       if(this.id==="rail-switch"&&!e.repeat){if(key==="arrowleft"||key==="a")this.setRailLane(this.data.lane-1);if(key==="arrowright"||key==="d")this.setRailLane(this.data.lane+1);}
       if(this.id==="orbit-courier"&&!e.repeat){if(key==="arrowup"||key==="w")this.data.lane=clamp(this.data.lane-1,0,2);if(key==="arrowdown"||key==="s")this.data.lane=clamp(this.data.lane+1,0,2);}
@@ -650,7 +650,7 @@
       else if(this.id==="sky-climber") this.data.player.x=p.x;
       else if(this.id==="orbit-guard") this.data.angle=p.x<W/2?this.data.angle-.28:this.data.angle+.28;
       else if(this.id==="lunar-lander") {this.data.ship.angle=clamp((p.x-360)/180,-.6,.6);if(p.x>480)this.data.touchThrust=true;}
-      else if(this.id==="tidal-sorter") {if(p.y<86)this.data.color=clamp(Math.floor((p.x-245)/88),0,2);else this.data.basket=p.x;}
+      else if(this.id==="tidal-sorter") {if(p.y<86){this.data.color=clamp(Math.floor((p.x-245)/88),0,2);this.data.colorTimer=this.data.colorInterval;}else this.data.basket=p.x;}
       else if(this.id==="rail-switch") this.setRailLane(clamp(Math.floor((p.x-70)/180),0,2));
       else if(this.id==="prism-maze") this.prismPick(p);
       else if(this.id==="orbit-courier") {const dx=p.x-this.data.center.x,dy=p.y-this.data.center.y;if(Math.abs(dy)>58&&Math.abs(dy)>Math.abs(dx))this.data.lane=clamp(this.data.lane+(dy<0?-1:1),0,2);else this.data.angle=(this.data.angle+(dx<0?-.38:.38)+Math.PI*2)%(Math.PI*2);}
@@ -1168,7 +1168,8 @@
       if(s.y>405){const safe=Math.abs(s.vx)<42&&s.vy<52&&s.x>d.pad.x-d.pad.w/2&&s.x<d.pad.x+d.pad.w/2;if(safe){this.setScore(Math.floor(d.fuel+500));this.finish();}else this.finish();}
     }
     updateSorter(dt){
-      const d=this.data;d.remaining-=dt;d.spawn-=dt;
+      const d=this.data;d.remaining-=dt;d.spawn-=dt;d.colorTimer-=dt;
+      if(d.colorTimer<=0){d.color=(d.color+1)%3;d.colorTimer=d.colorInterval;d.combo=0;this.playSound("step");}
       if(this.keys.has("arrowleft")||this.keys.has("a"))d.basket-=340*dt;if(this.keys.has("arrowright")||this.keys.has("d"))d.basket+=340*dt;d.basket=clamp(d.basket,35,685);
       if(d.spawn<=0){d.items.push({x:rand(30,690),y:-18,color:Math.floor(rand(0,3)),r:rand(14,21),phase:rand(0,Math.PI*2),drift:rand(-d.drift,d.drift),driftRate:rand(1.2,2.7),speed:rand(.9,1.13)});d.spawn=rand(d.spawnMin,d.spawnMax);}
       for(const item of d.items){item.y+=d.fallSpeed*item.speed*dt;item.x=clamp(item.x+Math.sin(this.time*item.driftRate+item.phase)*item.drift*dt,18,702);
@@ -1209,7 +1210,7 @@
       if(d.spawn<=0){d.items.push({a:rand(0,Math.PI*2),lane:Math.floor(rand(0,3)),kind:Math.random()<d.mineChance?"mine":"parcel",drift:rand(-.16,.16)});d.spawn=rand(d.spawnMin,d.spawnMax);}
       const radius=d.radii[d.lane],x=d.center.x+Math.cos(d.angle)*radius,y=d.center.y+Math.sin(d.angle)*radius;d.trail.push({x,y,life:.38});d.trail.forEach(p=>p.life-=dt);d.trail=d.trail.filter(p=>p.life>0);
       for(const item of d.items){item.a=(item.a+item.drift*dt+Math.PI*2)%(Math.PI*2);const delta=Math.abs(Math.atan2(Math.sin(item.a-d.angle),Math.cos(item.a-d.angle)));
-        if(item.lane===d.lane&&delta<.14){if(item.kind==="parcel"){d.combo++;this.setScore(this.score+10+Math.min(20,d.combo*2));this.playSound("pop");this.burst(x,y,"#ffcb79",9);}else{d.lives--;d.combo=0;this.playSound("bad");this.burst(x,y,"#ff7189",18);}item.hit=true;}
+        if(item.lane===d.lane&&delta<.14){if(item.kind==="parcel"){d.delivered++;d.combo++;this.setScore(this.score+10+Math.min(20,d.combo*2));this.playSound("pop");this.burst(x,y,"#ffcb79",9);}else{d.lives--;d.combo=0;this.playSound("bad");this.burst(x,y,"#ff7189",18);}item.hit=true;}
       }
       d.items=d.items.filter(i=>!i.hit);if(d.lives<=0)this.finish();
     }
@@ -1235,7 +1236,7 @@
       const colors=d.colors,en=document.documentElement.lang==="en",names=en?["MINT","ROSE","GOLD"]:["MINT","ROSA","GOLD"];
       c.fillStyle="rgba(17,29,47,.82)";c.fillRect(16,14,688,66);c.strokeStyle="rgba(160,190,235,.22)";c.strokeRect(16,14,688,66);c.fillStyle="#dce7ff";c.font="700 12px system-ui";c.fillText(en?"CATCH THIS COLOR":"DIESE FARBE FANGEN",30,34);
       for(let i=0;i<3;i++){const x=245+i*88,active=i===d.color;c.fillStyle=active?"rgba(255,255,255,.14)":"rgba(255,255,255,.04)";c.fillRect(x,23,76,42);c.strokeStyle=active?colors[i]:"rgba(200,215,240,.12)";c.lineWidth=active?3:1;c.strokeRect(x,23,76,42);c.fillStyle=colors[i];c.beginPath();c.arc(x+17,44,8,0,Math.PI*2);c.fill();c.fillStyle=active?"#fff":"#aab8cf";c.font="700 11px system-ui";c.fillText(names[i],x+30,48);}
-      c.fillStyle="#e5eeff";c.font="12px system-ui";c.fillText((en?"TIME ":"ZEIT ")+Math.ceil(d.remaining),28,101);c.fillText((en?"MISSES ":"FEHLER ")+d.mistakes+"/"+d.maxMistakes,126,101);c.fillText((en?"COMBO ":"SERIE ")+d.combo,270,101);
+      c.fillStyle="#e5eeff";c.font="12px system-ui";c.fillText((en?"TIME ":"ZEIT ")+Math.ceil(d.remaining),28,101);c.fillText((en?"MISSES ":"FEHLER ")+d.mistakes+"/"+d.maxMistakes,126,101);c.fillText((en?"COMBO ":"SERIE ")+d.combo,270,101);c.fillText((en?"SHIFT ":"WECHSEL ")+Math.ceil(d.colorTimer)+"s",440,101);c.fillStyle="rgba(255,255,255,.12)";c.fillRect(440,110,150,4);c.fillStyle=colors[d.color];c.fillRect(440,110,150*clamp(d.colorTimer/d.colorInterval,0,1),4);
       c.strokeStyle="rgba(110,160,210,.16)";c.lineWidth=1;for(let x=45;x<W;x+=90){c.beginPath();c.moveTo(x,112);c.lineTo(x,H-22);c.stroke();}
       d.items.forEach(i=>{const g=c.createRadialGradient(i.x-i.r*.3,i.y-i.r*.35,2,i.x,i.y,i.r*1.35);g.addColorStop(0,"#ffffff");g.addColorStop(.2,colors[i.color]);g.addColorStop(1,"rgba(15,24,40,.35)");c.shadowColor=colors[i.color];c.shadowBlur=12;c.fillStyle=g;c.beginPath();c.arc(i.x,i.y,i.r,0,Math.PI*2);c.fill();c.shadowBlur=0;c.strokeStyle="rgba(255,255,255,.55)";c.lineWidth=1.5;c.beginPath();c.arc(i.x,i.y,i.r*.68,-2.4,-.7);c.stroke();});
       const basketY=420;c.shadowColor=colors[d.color];c.shadowBlur=16;c.fillStyle=colors[d.color];c.beginPath();c.moveTo(d.basket-48,basketY-10);c.lineTo(d.basket-38,basketY+18);c.lineTo(d.basket+38,basketY+18);c.lineTo(d.basket+48,basketY-10);c.closePath();c.fill();c.shadowBlur=0;c.strokeStyle="#eaf4ff";c.lineWidth=3;c.beginPath();c.moveTo(d.basket-54,basketY-12);c.lineTo(d.basket+54,basketY-12);c.stroke();
@@ -1265,7 +1266,7 @@
       d.trail.forEach(p=>{c.globalAlpha=p.life/.38;c.fillStyle="#8ee6cb";c.beginPath();c.arc(p.x,p.y,3.5,0,Math.PI*2);c.fill();});c.globalAlpha=1;
       d.items.forEach(item=>{const r=d.radii[item.lane],x=center.x+Math.cos(item.a)*r,y=center.y+Math.sin(item.a)*r;if(item.kind==="parcel"){c.save();c.translate(x,y);c.rotate(item.a);c.shadowColor="#ffcb79";c.shadowBlur=12;c.fillStyle="#e9b65e";c.fillRect(-9,-8,18,16);c.shadowBlur=0;c.fillStyle="#fff0bf";c.fillRect(-2,-8,4,16);c.fillRect(-9,-2,18,4);c.strokeStyle="#fff2c8";c.lineWidth=1.5;c.strokeRect(-9,-8,18,16);c.restore();}else{c.save();c.translate(x,y);c.rotate(item.a+this.time*1.3);c.shadowColor="#ff6687";c.shadowBlur=12;c.fillStyle="#f35f7b";c.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5,rr=i%2?7:13;if(i===0)c.moveTo(Math.cos(a)*rr,Math.sin(a)*rr);else c.lineTo(Math.cos(a)*rr,Math.sin(a)*rr);}c.closePath();c.fill();c.shadowBlur=0;c.fillStyle="#3a2337";c.beginPath();c.arc(0,0,5,0,Math.PI*2);c.fill();c.restore();}});
       const r=d.radii[d.lane],x=center.x+Math.cos(d.angle)*r,y=center.y+Math.sin(d.angle)*r;c.save();c.translate(x,y);c.rotate(d.angle+Math.PI/2);c.shadowColor="#8ee6cb";c.shadowBlur=20;c.fillStyle="#8ee6cb";c.beginPath();c.moveTo(0,-18);c.lineTo(13,12);c.lineTo(0,7);c.lineTo(-13,12);c.closePath();c.fill();c.shadowBlur=0;c.fillStyle="#e6fff6";c.fillRect(-3,-8,6,9);c.restore();c.restore();
-      c.fillStyle="#e8f0ff";c.font="700 13px system-ui";c.fillText((en?"LIVES ":"LEBEN ")+d.lives,24,30);c.fillText((en?"PARCELS ":"PAKETE ")+Math.floor(this.score/10),24,52);c.fillStyle="#a9bddb";c.font="11px system-ui";c.textAlign="right";c.fillText((en?"ORBIT ":"UMLAUFBAHN ")+(d.lane+1)+"/3",696,30);c.fillText(en?"↑ / ↓ CHANGE ORBIT":"↑ / ↓ ORBIT WECHSELN",696,50);c.textAlign="left";
+      c.fillStyle="#e8f0ff";c.font="700 13px system-ui";c.fillText((en?"LIVES ":"LEBEN ")+d.lives,24,30);c.fillText((en?"PARCELS ":"PAKETE ")+d.delivered,24,52);c.fillStyle="#a9bddb";c.font="11px system-ui";c.textAlign="right";c.fillText((en?"ORBIT ":"UMLAUFBAHN ")+(d.lane+1)+"/3",696,30);c.fillText(en?"↑ / ↓ CHANGE ORBIT":"↑ / ↓ ORBIT WECHSELN",696,50);c.textAlign="left";
     }
 
     draw() {
