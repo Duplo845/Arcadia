@@ -352,9 +352,9 @@
             scramble.slice(0,d.scrambleCount).forEach(index=>this.toggleLight(index));
           }
           break;
-        case "lunar-lander": d.ship={x:360,y:90,vx:rand(-25,25),vy:0,angle:0};d.fuel=100;d.pad={x:rand(230,470),w:easy?120:hard?70:92};d.wind=0;break;
+        case "lunar-lander": d.ship={x:360,y:90,vx:rand(-25,25),vy:0,angle:0};d.fuel=100;d.pad={x:rand(230,470),w:this.difficulty==="easy"?120:this.difficulty==="hard"?70:92};d.wind=0;break;
         case "tidal-sorter": d.basket=360;d.items=[];d.spawn=.2;d.remaining=45;d.color=0;d.mistakes=0;d.colors=["#8ee6cb","#ff8ba7","#ffcb79"];break;
-        case "rail-switch": d.lane=1;d.trains=[];d.spawn=.45;d.distance=0;d.speed=easy?185:hard?310:240;break;
+        case "rail-switch": d.lane=1;d.trains=[];d.spawn=.45;d.distance=0;d.speed=this.difficulty==="easy"?185:this.difficulty==="hard"?310:240;break;
         case "prism-maze": d.mirrors=Array.from({length:6},()=>Math.floor(rand(0,2)));d.target=[];d.moves=0;d.time=0;break;
         case "orbit-courier": d.angle=-Math.PI/2;d.items=[];d.spawn=.35;d.orbit=150;d.center={x:360,y:230};d.lives=3;d.speed=2.2;break;
       }
