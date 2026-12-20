@@ -743,6 +743,63 @@ body {
 
 .extra-game-controls [hidden] { display: none !important; }
 
+/* Playable classics */
+.core-game-shell {
+  width: min(100% - 32px, 650px);
+  margin: 0 auto;
+  padding: 20px;
+  border: 1px solid rgba(150,184,231,.16);
+  border-radius: 18px;
+  background: rgba(12,18,30,.84);
+  box-shadow: 0 18px 48px rgba(0,0,0,.2);
+}
+.core-game-topline { display: flex; align-items: start; gap: 25px; margin-bottom: 16px; }
+.core-game-controls { display: flex; justify-content: center; flex-wrap: wrap; gap: 9px; margin-top: 18px; }
+.board-2048 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+  width: min(100%, 480px);
+  aspect-ratio: 1;
+  margin: auto;
+  padding: 10px;
+  border: 1px solid rgba(232,201,154,.25);
+  border-radius: 15px;
+  background: #312d29;
+  touch-action: none;
+  user-select: none;
+}
+.tile-2048 {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  border-radius: 9px;
+  background: #49443f;
+  color: #fff7eb;
+  font-size: clamp(18px, 6vw, 36px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  transition: background .12s ease, transform .12s ease;
+}
+.tile-2048[data-value="2"] { background: #e8dfd1; color: #4a4238; }
+.tile-2048[data-value="4"] { background: #e9cfa2; color: #4a3926; }
+.tile-2048[data-value="8"] { background: #e9a96f; }
+.tile-2048[data-value="16"] { background: #e98758; }
+.tile-2048[data-value="32"] { background: #db684e; }
+.tile-2048[data-value="64"] { background: #c94f42; }
+.tile-2048[data-value="128"], .tile-2048[data-value="256"] { background: #d7b75d; color: #30291a; font-size: clamp(16px, 5vw, 31px); }
+.tile-2048[data-value="512"], .tile-2048[data-value="1024"], .tile-2048[data-value="2048"] { background: #c9e6a3; color: #172010; font-size: clamp(14px, 4.5vw, 28px); }
+#pongCanvas { display:block; width:100%; height:auto; border:1px solid rgba(158,194,246,.22); border-radius:13px; background:#121c2c; touch-action:none; }
+.core-leaderboard { width: min(100% - 32px, 650px); margin: 18px auto 0; }
+@media (max-width: 640px) {
+  .core-game-shell { width: calc(100% - 18px); padding: 12px; }
+  .core-game-topline { gap: 13px; }
+  .core-game-topline .score-group span { font-size: 9px; }
+  .core-game-topline .score-group strong { font-size: 15px; }
+  .board-2048 { gap: 6px; padding: 7px; }
+  .tile-2048 { border-radius: 7px; }
+}
+
 
 /* Separate Laser Logic leaderboards */
 .laser-leaderboards-grid {

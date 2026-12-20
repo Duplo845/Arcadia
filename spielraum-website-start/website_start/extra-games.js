@@ -1357,6 +1357,9 @@
   }
 
   const instances=new Map();
+  window.arcadiaPauseExtraGames=()=>{
+    for(const game of instances.values())if(game.state==="running")game.pause();
+  };
   GAME_DEFS.forEach(def=>{
     const game=new ArcadiaMiniGame(def);
     instances.set(def.id,game);
