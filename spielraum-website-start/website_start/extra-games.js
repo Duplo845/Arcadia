@@ -22,13 +22,14 @@
     { id:"lunar-lander", name:"Lunar Lander", hint:"Halte Schub, balanciere seitlich und lande sanft auf der Plattform. Pfeile/WASD oder Touch.", hintEn:"Use thrust and balance sideways to land gently on the pad. Arrows/WASD or touch.", category:"arcade" },
     { id:"tidal-sorter", name:"Tidal Sorter", hint:"Bewege den Fangkorb mit A/D oder ←/→. Sammle nur die oben markierte Farbe. Die Zielfarbe wechselt regelmäßig automatisch; mit Leertaste oder Tippen auf die Farbanzeige kannst du früher wechseln.", hintEn:"Move the catcher with A/D or ←/→. Collect only the color marked at the top. The target color changes automatically; press Space or tap a color chip to switch early.", category:"arcade" },
     { id:"rail-switch", name:"Rail Switch", hint:"Weiche den Zügen auf drei Gleisen aus. Wechsle mit ←/→ oder A/D die Spur; auf Touch-Geräten direkt auf ein Gleis tippen.", hintEn:"Dodge trains on three tracks. Switch lanes with ←/→ or A/D; on touch devices, tap a track.", category:"arcade" },
-    { id:"prism-maze", name:"Prism Maze", hint:"Der Laser startet links und muss den Kristall rechts erreichen. Klicke oder tippe die sechs Spiegel, um sie zwischen / und \\ zu drehen. Der leuchtende Strahl zeigt deinen Weg.", hintEn:"The laser starts on the left and must reach the crystal on the right. Click or tap the six mirrors to rotate them between / and \\. The glowing beam previews your route.", category:"puzzle" },
+    { id:"prism-maze", name:"Prism Maze", hint:"Leite den Laser vom Start zum Kristall. Drehe die Spiegel, um den Strahl umzulenken. Die Vorschau zeigt deinen aktuellen Weg.", hintEn:"Guide the laser from the source to the crystal. Rotate the mirrors to redirect the beam. The preview shows your current path.", category:"puzzle" },
     { id:"orbit-courier", name:"Orbit Courier", hint:"Sammle goldene Pakete auf drei Umlaufbahnen und weiche roten Minen aus. ←/→ bewegt dich um den Planeten, ↑/↓ wechselt die Umlaufbahn. Auf Touch-Geräten links/rechts tippen oder oben/unten tippen.", hintEn:"Collect golden parcels across three orbital lanes and avoid red mines. ←/→ moves around the planet; ↑/↓ switches orbit lanes. On touch devices, tap left/right to move and above/below to switch orbits.", category:"arcade" }
   ];
 
   const COLORS = ["#8ee6cb", "#81a9ff", "#ffcb79", "#ff8ba7", "#c5a0ff"];
-  const PRISM_LAYOUT = [{x:180,y:230},{x:180,y:104},{x:540,y:104},{x:540,y:356},{x:300,y:356},{x:300,y:230}];
-  const PRISM_SOLUTION = [0,0,1,0,1,0];
+  const PRISM_X_BANDS = [[120,170],[220,270],[320,370],[420,470],[520,570]];
+  const PRISM_ROW_CHOICES = [78,132,180,280,328,382];
+  const PRISM_DECOY_X = [86,190,290,390,490,610];
   const ORBIT_RADII = [82,146,210];
   const DIFFICULTIES = ["easy", "medium", "hard"];
   const DIFFICULTY_LABELS = {
@@ -44,6 +45,35 @@
   const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
   const rand = (min, max) => min + Math.random() * (max - min);
   const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
+  const generatePrismPuzzle = difficulty => {
+    const columns=difficulty==="easy"?3:difficulty==="hard"?5:4;
+    const bands=PRISM_X_BANDS.slice(0,columns);
+    const xs=bands.map(([min,max])=>Math.round(rand(min,max)));
+    const shuffledRows=PRISM_ROW_CHOICES.slice();
+    for(let i=shuffledRows.length-1;i>0;i--){const j=Math.floor(rand(0,i+1));[shuffledRows[i],shuffledRows[j]]=[shuffledRows[j],shuffledRows[i]];}
+    const pathRows=[230,...shuffledRows.slice(0,columns-1),230];
+    const layout=[],target=[],routeIndices=[];
+    const slash=[3,2,1,0],backslash=[1,0,3,2];
+    const orientation=(incoming,outgoing)=>slash[incoming]===outgoing?0:backslash[incoming]===outgoing?1:-1;
+    for(let col=0;col<columns;col++){
+      const x=xs[col],fromY=pathRows[col],toY=pathRows[col+1],vertical=toY<fromY?3:1;
+      routeIndices.push(layout.length);layout.push({x,y:fromY,required:true});target.push(orientation(0,vertical));
+      routeIndices.push(layout.length);layout.push({x,y:toY,required:true});target.push(orientation(vertical,0));
+    }
+    const decoys=difficulty==="hard"?4:difficulty==="medium"?2:0;
+    const availableRows=PRISM_ROW_CHOICES.filter(y=>!pathRows.includes(y));
+    const decoyXs=PRISM_DECOY_X.slice();
+    for(let i=decoyXs.length-1;i>0;i--){const j=Math.floor(rand(0,i+1));[decoyXs[i],decoyXs[j]]=[decoyXs[j],decoyXs[i]];}
+    for(let i=0;i<decoys;i++){
+      const y=availableRows[i%availableRows.length],x=decoyXs[i];
+      layout.push({x,y,required:false});
+      target.push(Math.floor(Math.random()*2));
+    }
+    const mirrors=target.slice(),scrambleCount=difficulty==="easy"?3:difficulty==="hard"?9:6;
+    for(let i=routeIndices.length-1;i>0;i--){const j=Math.floor(rand(0,i+1));[routeIndices[i],routeIndices[j]]=[routeIndices[j],routeIndices[i]];}
+    routeIndices.slice(0,scrambleCount).forEach(index=>{mirrors[index]^=1;});
+    return {layout,target,mirrors};
+  };
 
   class ArcadiaMiniGame {
     constructor(def) {
@@ -368,7 +398,7 @@
         case "lunar-lander": d.ship={x:360,y:90,vx:rand(-25,25),vy:0,angle:0};d.fuel=100;d.pad={x:rand(230,470),w:this.difficulty==="easy"?120:this.difficulty==="hard"?70:92};d.wind=rand(-15,15);d.touchThrust=false;d.soundAt=0;break;
         case "tidal-sorter": d.basket=360;d.items=[];d.spawn=.5;d.color=0;d.mistakes=0;d.combo=0;d.maxMistakes=4;d.colorTimer=8;d.colorInterval=8;d.colors=["#8ee6cb","#ff8ba7","#ffcb79"];break;
         case "rail-switch": d.lane=1;d.trains=[];d.spawn=.8;d.distance=0;d.speed=235;d.switchFlash=0;d.flashLane=1;d.visualFrom=1;d.visualTo=1;d.switchAnim=0;break;
-        case "prism-maze": d.mirrors=PRISM_SOLUTION.slice();d.target=PRISM_SOLUTION.slice();d.moves=0;d.time=0;d.lastMirror=-1;break;
+        case "prism-maze": d.layout=[];d.mirrors=[];d.target=[];d.moves=0;d.time=0;d.lastMirror=-1;break;
         case "orbit-courier": d.angle=-Math.PI/2;d.lane=1;d.items=[];d.spawn=.7;d.center={x:360,y:230};d.radii=ORBIT_RADII.slice();d.lives=3;d.speed=2.5;d.trail=[];d.combo=0;d.delivered=0;break;
       }
       this.applyDifficultySettings();
@@ -472,9 +502,8 @@
         d.speed=easy?185:hard?300:235;d.acceleration=easy?1.8:hard?4.8:3;d.spawnMin=easy?1.15:hard?.56:.78;d.spawnMax=easy?1.55:hard?.98:1.18;d.spawn=rand(d.spawnMin,d.spawnMax);
       }
       if(this.id==="prism-maze"){
-        d.target=PRISM_SOLUTION.slice();d.mirrors=d.target.slice();const indexes=[0,1,2,3,4,5];
-        for(let i=indexes.length-1;i>0;i--){const j=Math.floor(rand(0,i+1));[indexes[i],indexes[j]]=[indexes[j],indexes[i]];}
-        const changes=easy?2:hard?6:4;indexes.slice(0,changes).forEach(index=>{d.mirrors[index]^=1;});
+        const puzzle=generatePrismPuzzle(this.difficulty);
+        d.layout=puzzle.layout;d.target=puzzle.target;d.mirrors=puzzle.mirrors;
       }
       if(this.id==="orbit-courier"){
         d.speed=easy?2.1:hard?3.2:2.55;d.lives=easy?4:hard?2:3;d.spawnMin=easy?1.0:hard?.55:.72;d.spawnMax=easy?1.45:hard?.9:1.1;d.mineChance=easy?.24:hard?.42:.33;d.spawn=rand(d.spawnMin,d.spawnMax);
@@ -1180,7 +1209,7 @@
       if(d.spawn<=0){d.items.push({x:rand(30,690),y:-18,color:Math.floor(rand(0,3)),r:rand(14,21),phase:rand(0,Math.PI*2),drift:rand(-d.drift,d.drift),driftRate:rand(1.2,2.7),speed:rand(.9,1.13)});d.spawn=rand(d.spawnMin,d.spawnMax);}
       for(const item of d.items){item.y+=d.fallSpeed*item.speed*dt;item.x=clamp(item.x+Math.sin(this.time*item.driftRate+item.phase)*item.drift*dt,18,702);
         if(item.y>=402&&item.y<=454&&Math.abs(item.x-d.basket)<48){if(item.color===d.color){d.combo++;this.setScore(this.score+1);this.burst(item.x,item.y,d.colors[item.color],5);this.playSound("pop");}else{d.mistakes=Math.min(d.maxMistakes,d.mistakes+1);d.combo=0;this.playSound("bad");}item.caught=true;}
-        else if(item.y>454){d.mistakes=Math.min(d.maxMistakes,d.mistakes+1);d.combo=0;item.caught=true;this.playSound("bad");}
+        else if(item.y>454){if(item.color===d.color){d.mistakes=Math.min(d.maxMistakes,d.mistakes+1);d.combo=0;this.playSound("bad");}item.caught=true;}
         if(d.mistakes>=d.maxMistakes)break;
       }
       d.items=d.items.filter(i=>!i.caught&&i.y<H+28);if(d.mistakes>=d.maxMistakes)this.finish();
@@ -1196,21 +1225,21 @@
     }
     tracePrism(){
       const d=this.data;let x=55,y=230,dir=0;const segments=[],visited=[],seen=new Set();const slash=[3,2,1,0],backslash=[1,0,3,2];
-      for(let step=0;step<8;step++){
+      for(let step=0;step<d.layout.length+1;step++){
         let best=-1,bestDistance=Infinity;
-        PRISM_LAYOUT.forEach((mirror,index)=>{let along=Infinity;
+        d.layout.forEach((mirror,index)=>{let along=Infinity;
           if((dir===0||dir===2)&&Math.abs(mirror.y-y)<.5)along=(mirror.x-x)*(dir===0?1:-1);
           else if((dir===1||dir===3)&&Math.abs(mirror.x-x)<.5)along=(mirror.y-y)*(dir===1?1:-1);
           if(along>6&&along<bestDistance){bestDistance=along;best=index;}
         });
         if(best<0){const edge=dir===0?{x:700,y}:dir===2?{x:20,y}:dir===1?{x,y:440}:{x,y:20};segments.push({x1:x,y1:y,x2:edge.x,y2:edge.y});return {segments,visited,success:dir===0&&Math.abs(y-230)<22&&x<666&&edge.x>=666};}
-        const mirror=PRISM_LAYOUT[best];segments.push({x1:x,y1:y,x2:mirror.x,y2:mirror.y});visited.push(best);const key=best+":"+dir;if(seen.has(key))return {segments,visited,success:false};seen.add(key);
+        const mirror=d.layout[best];segments.push({x1:x,y1:y,x2:mirror.x,y2:mirror.y});visited.push(best);const key=best+":"+dir;if(seen.has(key))return {segments,visited,success:false};seen.add(key);
         dir=(d.mirrors[best]===0?slash:backslash)[dir];x=mirror.x;y=mirror.y;
       }
       return {segments,visited,success:false};
     }
     prismPick(p){
-      const index=PRISM_LAYOUT.findIndex(m=>Math.hypot(m.x-p.x,m.y-p.y)<35);if(index<0)return;this.data.mirrors[index]^=1;this.data.lastMirror=index;this.data.moves++;this.playSound("step");
+      const index=this.data.layout.findIndex(m=>Math.hypot(m.x-p.x,m.y-p.y)<35);if(index<0)return;this.data.mirrors[index]^=1;this.data.lastMirror=index;this.data.moves++;this.playSound("step");
       if(this.tracePrism().success){this.setScore(Math.max(1,Math.round(this.data.time)));this.playSound("win");this.burst(666,230,"#8ee6cb",34);this.finish();}
     }
     updateCourier(dt){
@@ -1265,7 +1294,7 @@
       c.save();c.shadowColor="#ffca7a";c.shadowBlur=16;c.fillStyle="#ffca7a";c.beginPath();c.arc(55,230,12,0,Math.PI*2);c.fill();c.shadowBlur=0;c.fillStyle="#fff4d9";c.beginPath();c.arc(55,230,5,0,Math.PI*2);c.fill();c.restore();
       c.save();c.translate(666,230);c.rotate(Math.PI/6);c.shadowColor=trace.success?"#8ee6cb":"#7fa9ff";c.shadowBlur=trace.success?28:14;c.fillStyle=trace.success?"#9df4d7":"#7899cf";c.beginPath();c.moveTo(0,-22);c.lineTo(17,-10);c.lineTo(17,10);c.lineTo(0,22);c.lineTo(-17,10);c.lineTo(-17,-10);c.closePath();c.fill();c.shadowBlur=0;c.strokeStyle="#e7f7ff";c.lineWidth=2;c.stroke();c.restore();
       c.save();c.lineCap="round";c.lineJoin="round";c.strokeStyle="#6eaaff";c.lineWidth=8;c.shadowColor="#62a9ff";c.shadowBlur=18;trace.segments.forEach(s=>{c.beginPath();c.moveTo(s.x1,s.y1);c.lineTo(s.x2,s.y2);c.stroke();});c.shadowBlur=0;c.strokeStyle="#e5f4ff";c.lineWidth=2.3;trace.segments.forEach(s=>{c.beginPath();c.moveTo(s.x1,s.y1);c.lineTo(s.x2,s.y2);c.stroke();});c.restore();
-      PRISM_LAYOUT.forEach((m,i)=>{const active=trace.visited.includes(i),v=d.mirrors[i];c.save();c.translate(m.x,m.y);c.fillStyle="rgba(8,14,25,.92)";c.beginPath();c.arc(0,0,31,0,Math.PI*2);c.fill();c.strokeStyle=active?"#8ee6cb":"rgba(180,202,235,.4)";c.lineWidth=2;c.stroke();c.shadowColor=v===0?"#81baff":"#ffca7a";c.shadowBlur=14;c.strokeStyle=v===0?"#a7d6ff":"#ffd28b";c.lineWidth=8;c.lineCap="round";c.beginPath();if(v===0){c.moveTo(-16,16);c.lineTo(16,-16);}else{c.moveTo(-16,-16);c.lineTo(16,16);}c.stroke();c.shadowBlur=0;c.strokeStyle="#fff";c.lineWidth=2;c.beginPath();if(v===0){c.moveTo(-16,16);c.lineTo(16,-16);}else{c.moveTo(-16,-16);c.lineTo(16,16);}c.stroke();c.fillStyle="#e7efff";c.font="700 10px system-ui";c.textAlign="center";c.fillText(String(i+1),0,44);c.restore();});
+      d.layout.forEach((m,i)=>{const active=trace.visited.includes(i),v=d.mirrors[i];c.save();c.translate(m.x,m.y);c.fillStyle="rgba(8,14,25,.92)";c.beginPath();c.arc(0,0,31,0,Math.PI*2);c.fill();c.strokeStyle=active?"#8ee6cb":"rgba(180,202,235,.4)";c.lineWidth=2;c.stroke();c.shadowColor=v===0?"#81baff":"#ffca7a";c.shadowBlur=14;c.strokeStyle=v===0?"#a7d6ff":"#ffd28b";c.lineWidth=8;c.lineCap="round";c.beginPath();if(v===0){c.moveTo(-16,16);c.lineTo(16,-16);}else{c.moveTo(-16,-16);c.lineTo(16,16);}c.stroke();c.shadowBlur=0;c.strokeStyle="#fff";c.lineWidth=2;c.beginPath();if(v===0){c.moveTo(-16,16);c.lineTo(16,-16);}else{c.moveTo(-16,-16);c.lineTo(16,16);}c.stroke();c.fillStyle="#e7efff";c.font="700 10px system-ui";c.textAlign="center";c.fillText(String(i+1),0,44);c.restore();});
       c.textAlign="left";c.fillStyle=trace.success?"#9cf2d5":"#aabbd6";c.font="700 12px system-ui";c.fillText(trace.success?(en?"CRYSTAL CONNECTED":"KRISTALL ERREICHT"):(en?"Rotate mirrors to guide the beam":"Drehe die Spiegel und leite den Strahl"),220,415);c.fillStyle="#dce7ff";c.font="12px system-ui";c.textAlign="right";c.fillText((en?"MOVES ":"ZÜGE ")+d.moves,675,415);c.textAlign="left";
     }
     drawCourier(c,d){
