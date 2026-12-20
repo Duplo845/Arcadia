@@ -141,12 +141,21 @@
       this.soundButton.textContent=this.soundOn?(en?"Sound: On":"Ton: An"):(en?"Sound: Off":"Ton: Aus");
       this.flagButton.textContent=this.mineFlagMode?(en?"Marking: On":"Markieren: An"):(en?"Marking: Off":"Markieren: Aus");
       this.setState(this.state);
+      this.updateLaserHintButton();
       document.querySelectorAll("[data-extra-description-de]").forEach(node=>{
         node.textContent=en?node.dataset.extraDescriptionEn:node.dataset.extraDescriptionDe;
       });
       document.querySelectorAll("[data-open-extra] span:first-child").forEach(node=>{
         node.textContent=en?"Play":"Spielen";
       });
+    }
+
+    updateLaserHintButton() {
+      if(this.id!=="laser-logic"||!this.hintButton)return;
+      const used=this.data&&Number.isInteger(this.data.hintsUsed)?this.data.hintsUsed:0;
+      const en=document.documentElement.lang==="en";
+      this.hintButton.textContent=(en?"Hint":"Hinweis")+" ("+used+"/5)";
+      this.hintButton.disabled=this.state==="over"||used>=5;
     }
 
     metric(label,node) {
@@ -220,7 +229,7 @@
         case "reaction-rush":
           d.round=0; d.rounds=5; d.phase="wait"; d.delay=rand(1.4,3.2); d.phaseTime=0; d.reactionTotal=0; d.lastReaction=0; d.early=false; break;
         case "laser-logic":
-          d.grid=5; d.cell=65; d.offsetX=197.5; d.offsetY=62.5; d.moves=0; d.hintCell=-1; d.lights=Array(25).fill(false);
+          d.grid=5; d.cell=65; d.offsetX=197.5; d.offsetY=62.5; d.moves=0; d.hintCell=-1; d.hintsUsed=0; d.lights=Array(25).fill(false);
           {
             const scramble=Array.from({length:25},(_,i)=>i);
             for(let i=scramble.length-1;i>0;i--){const j=Math.floor(rand(0,i+1));[scramble[i],scramble[j]]=[scramble[j],scramble[i]];}
@@ -229,6 +238,7 @@
           break;
       }
       this.updateScoreDisplay();
+      this.updateLaserHintButton();
       this.draw();
     }
 
@@ -319,7 +329,8 @@
         try{localStorage.setItem(this.bestStorageKey,String(this.best));}catch(_){}
       }
       if(window.ArcadiaScores && this.score>0) {
-        window.ArcadiaScores.submit(this.id,this.score);
+        const metadata=this.id==="laser-logic"?{hintUsed:this.data.hintsUsed>0}:undefined;
+        window.ArcadiaScores.submit(this.id,this.score,metadata);
       } else {
         const status=this.leaderboard.querySelector("[data-leaderboard-status]");
         if(status && this.score>0) status.textContent="Melde dich an, um Highscores zu speichern.";
@@ -784,6 +795,8 @@
       if(this.state==="ready")this.start();
       const solution=this.solveLights();
       if(!solution||!solution.length)return;
+      this.data.hintsUsed++;
+      this.updateLaserHintButton();
       this.data.hintCell=solution[0];
       this.playSound("step");
       this.draw();
