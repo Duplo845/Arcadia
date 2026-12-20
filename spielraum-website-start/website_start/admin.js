@@ -177,6 +177,11 @@
     const labels = {
       "2048": "2048",
       pong: "Pong",
+      "lunar-lander": "Lunar Lander",
+      "tidal-sorter": "Tidal Sorter",
+      "rail-switch": "Rail Switch",
+      "prism-maze": "Prism Maze",
+      "orbit-courier": "Orbit Courier",
       snake: "Snake",
       "road-hopper": "Road Hopper",
       "brick-breaker": "Brick Breaker",

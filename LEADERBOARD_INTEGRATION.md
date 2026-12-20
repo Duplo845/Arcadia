@@ -21,6 +21,11 @@ Arcadia uses one shared leaderboard system for every game. The server stores one
 - Orbit Guard: `orbit-guard`
 - Reaction Rush: `reaction-rush`
 - Laser Logic: `laser-logic`
+- Lunar Lander: `lunar-lander`
+- Tidal Sorter: `tidal-sorter`
+- Rail Switch: `rail-switch`
+- Prism Maze: `prism-maze`
+- Orbit Courier: `orbit-courier`
 
 Use a permanent lowercase game ID containing only letters, numbers, and hyphens. Do not change an ID after scores have been collected.
 

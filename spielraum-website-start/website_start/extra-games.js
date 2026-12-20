@@ -18,7 +18,12 @@
     { id:"neon-dash", name:"Neon Dash", hint:"Springe mit Leertaste, W oder Klick über Hindernisse.", hintEn:"Jump with Space, W or click to avoid obstacles.", category:"arcade" },
     { id:"orbit-guard", name:"Orbit Guard", hint:"Verteidige den Planeten: Fange rote Kugeln mit deinen grünen Satelliten auf dem Ring ab. Jede verpasste Kugel kostet ein Leben.", hintEn:"Defend the planet: intercept red orbs with your satellites on the ring. Every orb that gets through costs one life.", category:"arcade" },
     { id:"reaction-rush", name:"Reaction Rush", hint:"Warte auf GRÜN und klicke so schnell wie möglich. Nicht zu früh!", hintEn:"Wait for GREEN and click as fast as possible. Not too early!", category:"puzzle" },
-    { id:"laser-logic", name:"Laser Logic", hint:"Klicke ein Feld: Es schaltet sich selbst und seine direkten Nachbarn um. Ziel: alle Felder ausschalten. Der Hinweis-Button zeigt einen Lösungszug.", hintEn:"Click a tile: it toggles itself and its direct neighbors. Goal: turn every light off. The Hint button reveals a valid move.", category:"puzzle" }
+    { id:"laser-logic", name:"Laser Logic", hint:"Klicke ein Feld: Es schaltet sich selbst und seine direkten Nachbarn um. Ziel: alle Felder ausschalten. Der Hinweis-Button zeigt einen Lösungszug.", hintEn:"Click a tile: it toggles itself and its direct neighbors. Goal: turn every light off. The Hint button reveals a valid move.", category:"puzzle" },
+    { id:"lunar-lander", name:"Lunar Lander", hint:"Halte Schub, balanciere seitlich und lande sanft auf der Plattform. Pfeile/WASD oder Touch.", hintEn:"Use thrust and balance sideways to land gently on the pad. Arrows/WASD or touch.", category:"arcade" },
+    { id:"tidal-sorter", name:"Tidal Sorter", hint:"Bewege das Fangfeld und sammle nur die angezeigte Farbe. Wechsel mit Leertaste.", hintEn:"Move the catcher and collect only the shown color. Switch color with Space.", category:"arcade" },
+    { id:"rail-switch", name:"Rail Switch", hint:"Wechsle die Spur und weiche Zügen aus. Pfeile/WASD oder tippe eine Spur.", hintEn:"Switch tracks and dodge trains. Arrows/WASD or tap a lane.", category:"arcade" },
+    { id:"prism-maze", name:"Prism Maze", hint:"Drehe die Spiegel, damit der Strahl alle Kristalle trifft. Klicke oder tippe Spiegel.", hintEn:"Rotate mirrors to guide the beam through every crystal. Click or tap mirrors.", category:"puzzle" },
+    { id:"orbit-courier", name:"Orbit Courier", hint:"Steuere den Kurier auf der Kreisbahn, sammle Pakete und weiche Minen aus.", hintEn:"Guide the courier around the ring, collect parcels and dodge mines.", category:"arcade" }
   ];
 
   const COLORS = ["#8ee6cb", "#81a9ff", "#ffcb79", "#ff8ba7", "#c5a0ff"];
@@ -347,6 +352,11 @@
             scramble.slice(0,d.scrambleCount).forEach(index=>this.toggleLight(index));
           }
           break;
+        case "lunar-lander": d.ship={x:360,y:90,vx:rand(-25,25),vy:0,angle:0};d.fuel=100;d.pad={x:rand(230,470),w:easy?120:hard?70:92};d.wind=0;break;
+        case "tidal-sorter": d.basket=360;d.items=[];d.spawn=.2;d.remaining=45;d.color=0;d.mistakes=0;d.colors=["#8ee6cb","#ff8ba7","#ffcb79"];break;
+        case "rail-switch": d.lane=1;d.trains=[];d.spawn=.45;d.distance=0;d.speed=easy?185:hard?310:240;break;
+        case "prism-maze": d.mirrors=Array.from({length:6},()=>Math.floor(rand(0,2)));d.target=[];d.moves=0;d.time=0;break;
+        case "orbit-courier": d.angle=-Math.PI/2;d.items=[];d.spawn=.35;d.orbit=150;d.center={x:360,y:230};d.lives=3;d.speed=2.2;break;
       }
       this.applyDifficultySettings();
       this.updateScoreDisplay();
@@ -440,6 +450,11 @@
         d.rounds=easy?3:hard?8:5;d.delayMin=easy?1.8:hard?.8:1.3;
         d.delayMax=easy?3.5:hard?2.1:3.1;d.delay=rand(d.delayMin,d.delayMax);
       }
+      if(this.id==="lunar-lander"){d.gravity=easy?65:hard?115:88;d.thrust=easy?150:hard?125:138;d.wind=rand(-15,15);d.soundAt=0;}
+      if(this.id==="tidal-sorter")d.fallSpeed=easy?115:hard?205:155;
+      if(this.id==="rail-switch")d.speed=easy?185:hard?310:240;
+      if(this.id==="prism-maze"){const changes=easy?2:hard?6:4;d.target=d.mirrors.map((v,i)=>i<changes?v^1:v);}
+      if(this.id==="orbit-courier"){d.speed=easy?1.8:hard?3.1:2.4;d.lives=easy?4:hard?2:3;}
     }
 
     applyPersonalScores(scores) {
@@ -589,6 +604,8 @@
       if(this.id==="asteroid-drift" && key===" ") this.fireAsteroid();
       if(this.id==="simon-sequence" && /^[1-4]$/.test(key)) this.simonPick(Number(key)-1);
       if(this.id==="reaction-rush" && key===" ") this.reactionClick();
+      if(this.id==="tidal-sorter"&&key===" ")this.data.color=(this.data.color+1)%3;
+      if(this.id==="lunar-lander"){if(key==="arrowleft"||key==="a")this.data.ship.angle=-.48;if(key==="arrowright"||key==="d")this.data.ship.angle=.48;}
     }
 
     pointer(e) {
@@ -612,6 +629,11 @@
       else if(this.id==="asteroid-drift") this.fireAsteroid();
       else if(this.id==="sky-climber") this.data.player.x=p.x;
       else if(this.id==="orbit-guard") this.data.angle=p.x<W/2?this.data.angle-.28:this.data.angle+.28;
+      else if(this.id==="lunar-lander") {this.data.ship.angle=clamp((p.x-360)/180,-.6,.6);if(p.x>480)this.data.touchThrust=true;}
+      else if(this.id==="tidal-sorter") {this.data.basket=p.x;this.data.color=Math.min(2,Math.floor(p.y/H*3));}
+      else if(this.id==="rail-switch") this.data.lane=clamp(Math.round(p.x/(W/3)-.5),0,2);
+      else if(this.id==="prism-maze") this.prismPick(p);
+      else if(this.id==="orbit-courier") this.data.angle=Math.atan2(p.y-this.data.center.y,p.x-this.data.center.x);
     }
 
     update(dt) {
@@ -632,6 +654,11 @@
         case "orbit-guard": this.updateOrbit(dt); break;
         case "reaction-rush": this.updateReaction(dt); break;
         case "laser-logic": break;
+        case "lunar-lander": this.updateLander(dt);break;
+        case "tidal-sorter": this.updateSorter(dt);break;
+        case "rail-switch": this.updateRail(dt);break;
+        case "prism-maze": d.time+=dt;break;
+        case "orbit-courier": this.updateCourier(dt);break;
       }
     }
 
@@ -1111,6 +1138,17 @@
       if(d.lights.every(v=>!v)){this.setScore(d.moves);this.burst(W/2,H/2,"#8ee6cb",30);this.finish();}
     }
 
+    updateLander(dt){const d=this.data,s=d.ship;if(this.keys.has("arrowleft")||this.keys.has("a"))s.angle=-.48;else if(this.keys.has("arrowright")||this.keys.has("d"))s.angle=.48;else s.angle*=.88;if((this.keys.has("arrowup")||this.keys.has("w")||d.touchThrust)&&d.fuel>0){s.vx+=Math.sin(s.angle)*150*dt;s.vy-=Math.cos(s.angle)*d.thrust*dt;d.fuel-=18*dt;if(this.time>d.soundAt){this.playSound("step");d.soundAt=this.time+.18;}}s.vy+=d.gravity*dt;s.vx+=d.wind*dt;s.x+=s.vx*dt;s.y+=s.vy*dt;if(s.x<12||s.x>708)s.vx*=-.7;s.x=clamp(s.x,12,708);if(s.y>405){const safe=Math.abs(s.vx)<42&&s.vy<52&&s.x>d.pad.x-d.pad.w/2&&s.x<d.pad.x+d.pad.w/2;if(safe){this.setScore(Math.floor(d.fuel+500));this.finish();}else this.finish();}}
+    updateSorter(dt){const d=this.data;d.remaining-=dt;d.spawn-=dt;if(this.keys.has("arrowleft")||this.keys.has("a"))d.basket-=280*dt;if(this.keys.has("arrowright")||this.keys.has("d"))d.basket+=280*dt;d.basket=clamp(d.basket,35,685);if(d.spawn<=0){d.items.push({x:rand(30,690),y:-15,color:Math.floor(rand(0,3)),r:rand(13,20)});d.spawn=rand(.38,.8);}for(const item of d.items){item.y+=d.fallSpeed*dt;if(item.y>400&&item.y<450&&Math.abs(item.x-d.basket)<42){if(item.color===d.color){this.setScore(this.score+1);this.playSound("pop");}else{d.mistakes++;this.playSound("bad");}item.y=H+50;}}d.items=d.items.filter(i=>i.y<H+30);if(d.remaining<=0||d.mistakes>=5)this.finish();}
+    updateRail(dt){const d=this.data;d.distance+=dt;d.spawn-=dt;const difficulty=this.difficulty==="hard"?1.15:this.difficulty==="easy"?.82:1;if(this.keys.has("arrowleft")||this.keys.has("a"))d.lane=Math.max(0,d.lane-1);if(this.keys.has("arrowright")||this.keys.has("d"))d.lane=Math.min(2,d.lane+1);if(d.spawn<=0){d.trains.push({lane:Math.floor(rand(0,3)),y:-70,h:70,scored:false});d.spawn=rand(.75,1.3)/difficulty;}for(const train of d.trains){train.y+=d.speed*dt;if(train.lane===d.lane&&train.y+train.h>370&&train.y<430){this.playSound("bad");this.finish();return;}if(train.y>H&&!train.scored){this.setScore(this.score+1);train.scored=true;}}d.trains=d.trains.filter(t=>t.y<H+80);d.speed+=dt*2;}
+    prismPick(p){const index=Math.floor((p.y-95)/47)*3+Math.floor((p.x-225)/90);if(index<0||index>=6)return;this.data.mirrors[index]^=1;this.data.moves++;this.playSound("step");if(this.data.mirrors.every((v,i)=>v===this.data.target[i])){this.setScore(Math.max(1,1000-this.data.moves*8-Math.floor(this.data.time*4)));this.playSound("win");this.finish();}}
+    updateCourier(dt){const d=this.data;if(this.keys.has("arrowleft")||this.keys.has("a"))d.angle-=d.speed*dt;if(this.keys.has("arrowright")||this.keys.has("d"))d.angle+=d.speed*dt;d.spawn-=dt;if(d.spawn<=0){d.items.push({a:rand(0,Math.PI*2),kind:Math.random()<.72?"parcel":"mine"});d.spawn=rand(.45,.9);}const x=d.center.x+Math.cos(d.angle)*d.orbit,y=d.center.y+Math.sin(d.angle)*d.orbit;for(const item of d.items){if(Math.abs(Math.atan2(Math.sin(item.a-d.angle),Math.cos(item.a-d.angle)))<.13){if(item.kind==="parcel"){this.setScore(this.score+1);this.playSound("pop");}else{d.lives--;this.playSound("bad");}item.hit=true;}}d.items=d.items.filter(i=>!i.hit);if(d.lives<=0)this.finish();}
+    drawLander(c,d){const s=d.ship;c.fillStyle="#98a5b8";c.beginPath();c.moveTo(0,414);c.lineTo(210,400);c.lineTo(410,414);c.lineTo(720,402);c.lineTo(720,460);c.lineTo(0,460);c.fill();c.fillStyle="#8ee6cb";c.fillRect(d.pad.x-d.pad.w/2,405,d.pad.w,5);c.save();c.translate(s.x,s.y);c.rotate(s.angle);c.fillStyle="#f4f6fb";c.beginPath();c.moveTo(0,-18);c.lineTo(14,12);c.lineTo(-14,12);c.closePath();c.fill();if(this.keys.has("arrowup")||this.keys.has("w")){c.fillStyle="#ffbd77";c.beginPath();c.moveTo(-7,12);c.lineTo(0,25+Math.random()*8);c.lineTo(7,12);c.fill();}c.restore();c.fillStyle="#fff";c.font="16px system-ui";c.fillText("FUEL "+Math.floor(d.fuel),25,30);}
+    drawSorter(c,d){const colors=d.colors;c.fillStyle="#dce7ff";c.font="18px system-ui";c.fillText((document.documentElement.lang==="en"?"Catch color: ":"Fangfarbe: ")+["Mint","Rose","Gold"][d.color],26,34);c.fillText("Zeit "+Math.ceil(d.remaining)+" · Fehler "+(d.mistakes||0)+"/5",480,34);d.items.forEach(i=>{c.fillStyle=colors[i.color];c.beginPath();c.arc(i.x,i.y,i.r,0,Math.PI*2);c.fill();});c.fillStyle=colors[d.color];c.fillRect(d.basket-42,420,84,12);}
+    drawRail(c,d){for(let lane=0;lane<3;lane++){c.fillStyle=lane===d.lane?"rgba(142,230,203,.16)":"rgba(255,255,255,.035)";c.fillRect(90+lane*180,0,140,H);c.strokeStyle="#77829a";c.lineWidth=4;c.beginPath();c.moveTo(140+lane*180,0);c.lineTo(140+lane*180,H);c.stroke();}d.trains.forEach(t=>this.rounded(c,103+t.lane*180,t.y,74,t.h,10,"#ff788f"));this.rounded(c,118+d.lane*180,385,44,55,9,"#8ee6cb");c.fillStyle="#fff";c.font="16px system-ui";c.fillText("STRECKE "+Math.floor(d.distance*10),24,30);}
+    drawPrism(c,d){c.fillStyle="#dce7ff";c.font="16px system-ui";c.fillText(document.documentElement.lang==="en"?"Turn mirrors to match the target below":"Drehe die Spiegel passend zum Ziel unten",155,45);d.mirrors.forEach((v,i)=>{const x=245+(i%3)*90,y=110+Math.floor(i/3)*85;c.strokeStyle=v?"#ffcb79":"#8ee6cb";c.lineWidth=7;c.beginPath();c.moveTo(x-22,y+(v?22:-22));c.lineTo(x+22,y+(v?-22:22));c.stroke();c.fillStyle="#a8b7d5";c.font="13px system-ui";c.fillText("Ziel "+(d.target[i]?"/":"\\"),x-20,y+48);});c.strokeStyle="#81a9ff";c.lineWidth=3;c.beginPath();c.moveTo(205,145);c.lineTo(515,235);c.stroke();c.fillStyle="#fff";c.fillText("Züge: "+d.moves,315,310);}
+    drawCourier(c,d){const center=d.center;c.strokeStyle="#7987a4";c.lineWidth=4;c.beginPath();c.arc(center.x,center.y,d.orbit,0,Math.PI*2);c.stroke();d.items.forEach(i=>{const x=center.x+Math.cos(i.a)*d.orbit,y=center.y+Math.sin(i.a)*d.orbit;c.fillStyle=i.kind==="parcel"?"#ffcb79":"#ff7189";c.beginPath();c.arc(x,y,i.kind==="parcel"?10:14,0,Math.PI*2);c.fill();});c.fillStyle="#8ee6cb";c.beginPath();c.arc(center.x+Math.cos(d.angle)*d.orbit,center.y+Math.sin(d.angle)*d.orbit,13,0,Math.PI*2);c.fill();c.fillStyle="#fff";c.font="16px system-ui";c.fillText("Leben: "+d.lives,25,30);}
+
     draw() {
       if(!this.ctx)return;
       const c=this.ctx,d=this.data;
@@ -1138,6 +1176,11 @@
         case "orbit-guard":this.drawOrbit(c,d);break;
         case "reaction-rush":this.drawReaction(c,d);break;
         case "laser-logic":this.drawLaser(c,d);break;
+        case "lunar-lander":this.drawLander(c,d);break;
+        case "tidal-sorter":this.drawSorter(c,d);break;
+        case "rail-switch":this.drawRail(c,d);break;
+        case "prism-maze":this.drawPrism(c,d);break;
+        case "orbit-courier":this.drawCourier(c,d);break;
       }
       for(const p of this.particles){c.globalAlpha=clamp(p.life/p.max,0,1);c.fillStyle=p.color;c.beginPath();c.arc(p.x,p.y,p.r,0,Math.PI*2);c.fill();}
       c.globalAlpha=1;c.restore();
