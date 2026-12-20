@@ -83,16 +83,18 @@
       const actions = document.createElement("div");
       actions.className = "account-actions";
       const state = document.createElement("span");
-      state.className = "status-pill " + (account.isBanned ? "status-banned" : "status-active");
-      state.textContent = account.isBanned ? "Gesperrt" : "Aktiv";
+      state.className = "status-pill " + (account.isAdmin ? "status-admin" : account.isBanned ? "status-banned" : "status-active");
+      state.textContent = account.isAdmin ? "Admin-Konto" : account.isBanned ? "Gesperrt" : "Aktiv";
       actions.append(state);
 
-      if (account.isBanned) {
-        actions.append(makeButton("Entbannen", "action-button", () => changeBan(account, false)));
-      } else {
-        actions.append(makeButton("Bannen", "action-button", () => changeBan(account, true)));
+      if (!account.isAdmin) {
+        if (account.isBanned) {
+          actions.append(makeButton("Entbannen", "action-button", () => changeBan(account, false)));
+        } else {
+          actions.append(makeButton("Bannen", "action-button", () => changeBan(account, true)));
+        }
+        actions.append(makeButton("Löschen", "action-button danger", () => deleteAccount(account)));
       }
-      actions.append(makeButton("Löschen", "action-button danger", () => deleteAccount(account)));
 
       row.append(info, actions);
       accountList.append(row);
