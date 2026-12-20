@@ -222,7 +222,6 @@ async function handleAuth(request, env, diagnostic) {
     }
     let body;
     diagnostic.stage = "register_parse_body";
-    diagnostic.stage = "login_parse_body";
     try { body = await parseBody(request); } catch {
       return json({ ok: false, message: "Ungültige Anfrage." }, 400);
     }
@@ -280,6 +279,7 @@ async function handleAuth(request, env, diagnostic) {
       return json({ ok: false, message: "Zu viele Anmeldeversuche. Bitte 15 Minuten warten." }, 429);
     }
     let body;
+    diagnostic.stage = "login_parse_body";
     try { body = await parseBody(request); } catch {
       return json({ ok: false, message: "Ungültige Anfrage." }, 400);
     }
