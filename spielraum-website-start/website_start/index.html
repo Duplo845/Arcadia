@@ -355,6 +355,14 @@
         <button class="close-game" type="button" data-close-core-game="pongGame" data-i18n="closeGame">Schließen ×</button>
       </div>
       <div class="core-game-shell">
+        <div class="difficulty-selector">
+          <span class="difficulty-selector-label" data-i18n="difficultyLabel">Schwierigkeit</span>
+          <div class="difficulty-options">
+            <button type="button" class="difficulty-button" data-pong-difficulty="easy" aria-pressed="false">Easy</button>
+            <button type="button" class="difficulty-button active" data-pong-difficulty="medium" aria-pressed="true">Medium</button>
+            <button type="button" class="difficulty-button" data-pong-difficulty="hard" aria-pressed="false">Hard</button>
+          </div>
+        </div>
         <div class="core-game-topline">
           <div class="score-group"><span data-i18n="pongScoreLabel">Du</span><strong id="pongPlayerScore">0</strong></div>
           <div class="score-group"><span data-i18n="pongOpponent">Computer</span><strong id="pongCpuScore">0</strong></div>
@@ -369,7 +377,11 @@
         </div>
         <p class="controls-hint" data-i18n="pongControls">Steuerung: W/S oder ↑/↓. Du spielst links gegen den Computer. Auf Touch-Geräten das Feld berühren und ziehen.</p>
       </div>
-      <section class="leaderboard-panel core-leaderboard" data-leaderboard="pong" aria-label="Pong Bestenliste"><div class="leaderboard-heading"><h3 data-i18n="leaderboardTitle">Bestenliste</h3></div><ol data-leaderboard-entries></ol><p class="leaderboard-status" data-leaderboard-status aria-live="polite">Bestenliste wird geladen …</p></section>
+      <div class="difficulty-leaderboards-grid core-leaderboard">
+        <section class="leaderboard-panel" data-leaderboard="pong-easy" aria-label="Pong Easy Bestenliste"><div class="leaderboard-heading"><h3>Easy</h3></div><ol data-leaderboard-entries></ol><p class="leaderboard-status" data-leaderboard-status aria-live="polite">Bestenliste wird geladen …</p></section>
+        <section class="leaderboard-panel" data-leaderboard="pong-medium" aria-label="Pong Medium Bestenliste"><div class="leaderboard-heading"><h3>Medium</h3></div><ol data-leaderboard-entries></ol><p class="leaderboard-status" data-leaderboard-status aria-live="polite">Bestenliste wird geladen …</p></section>
+        <section class="leaderboard-panel" data-leaderboard="pong-hard" aria-label="Pong Hard Bestenliste"><div class="leaderboard-heading"><h3>Hard</h3></div><ol data-leaderboard-entries></ol><p class="leaderboard-status" data-leaderboard-status aria-live="polite">Bestenliste wird geladen …</p></section>
+      </div>
     </section>
 
     <div id="extraGamesContainer"></div>

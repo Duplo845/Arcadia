@@ -175,6 +175,8 @@
 
   function gameLabel(gameId) {
     const labels = {
+      "2048": "2048",
+      pong: "Pong",
       snake: "Snake",
       "road-hopper": "Road Hopper",
       "brick-breaker": "Brick Breaker",

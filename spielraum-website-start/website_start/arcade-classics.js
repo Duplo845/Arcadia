@@ -53,12 +53,17 @@
   let ended2048 = false;
   try { best = number(localStorage.getItem("arcadia-best-2048")); } catch (_) {}
 
-  function draw2048() {
+  function draw2048(animateIndices = [], mergedIndices = []) {
     grid.forEach((value, index) => {
       const node = tileNodes[index];
       node.textContent = value ? String(value) : "";
       node.dataset.value = value ? String(value) : "empty";
       node.setAttribute("aria-label", value ? String(value) : "leer");
+      node.classList.remove("tile-2048-pop", "tile-2048-merge");
+      if (animateIndices.includes(index) && value) {
+        void node.offsetWidth;
+        node.classList.add(mergedIndices.includes(index) ? "tile-2048-merge" : "tile-2048-pop");
+      }
     });
     scoreNode.textContent = String(score);
     bestNode.textContent = String(best);
@@ -67,10 +72,10 @@
   function spawnTile() {
     const open = [];
     grid.forEach((value, index) => { if (!value) open.push(index); });
-    if (!open.length) return false;
+    if (!open.length) return -1;
     const index = open[Math.floor(Math.random() * open.length)];
     grid[index] = Math.random() < 0.9 ? 2 : 4;
-    return true;
+    return index;
   }
 
   function status2048(value) { statusNode.textContent = value; }
@@ -79,30 +84,33 @@
     score = 0;
     active2048 = true;
     ended2048 = false;
-    spawnTile(); spawnTile();
+    const first = spawnTile(), second = spawnTile();
     status2048(text("Läuft", "Playing"));
-    draw2048();
+    draw2048([first, second]);
     boardNode.focus({ preventScroll: true });
   }
 
   function mergeLine(line) {
     const values = line.filter(Boolean);
     const merged = [];
+    const mergeOffsets = [];
     for (let i = 0; i < values.length; i++) {
       if (values[i] === values[i + 1]) {
         const value = values[i] * 2;
+        mergeOffsets.push(merged.length);
         merged.push(value);
         score += value;
         i++;
       } else merged.push(values[i]);
     }
     while (merged.length < 4) merged.push(0);
-    return merged;
+    return { values: merged, mergeOffsets };
   }
 
   function move2048(direction) {
     if (!active2048 || ended2048) return;
     const previous = grid.slice();
+    const mergedIndices = [];
     for (let lineIndex = 0; lineIndex < 4; lineIndex++) {
       const indexes = Array.from({ length: 4 }, (_, offset) => {
         if (direction === "left") return lineIndex * 4 + offset;
@@ -111,15 +119,17 @@
         return (3 - offset) * 4 + lineIndex;
       });
       const merged = mergeLine(indexes.map(index => grid[index]));
-      indexes.forEach((index, offset) => { grid[index] = merged[offset]; });
+      merged.mergeOffsets.forEach(offset => mergedIndices.push(indexes[offset]));
+      indexes.forEach((index, offset) => { grid[index] = merged.values[offset]; });
     }
     if (grid.every((value, index) => value === previous[index])) return;
-    spawnTile();
+    const spawnedIndex = spawnTile();
     if (score > best) {
       best = score;
       try { localStorage.setItem("arcadia-best-2048", String(best)); } catch (_) {}
     }
-    draw2048();
+    const changedIndices = grid.flatMap((value, index) => value !== previous[index] || index === spawnedIndex ? [index] : []);
+    draw2048(changedIndices, mergedIndices);
     if (grid.includes(2048)) status2048(text("2048 erreicht! Weiter geht's.", "2048 reached! Keep going."));
     if (!canMove2048()) finish2048();
   }
@@ -167,29 +177,48 @@
   const cpuNode = document.getElementById("pongCpuScore");
   const pongBestNode = document.getElementById("pongBest");
   const pongStatusNode = document.getElementById("pongStatus");
+  const PONG_DIFFICULTIES = {
+    easy: { playerSpeed: 420, cpuSpeed: 205, ballSpeed: 285, paddleHeight: 118 },
+    medium: { playerSpeed: 390, cpuSpeed: 300, ballSpeed: 340, paddleHeight: 100 },
+    hard: { playerSpeed: 370, cpuSpeed: 405, ballSpeed: 385, paddleHeight: 82 }
+  };
   const pong = {
-    state: "ready", raf: 0, last: 0, player: 200, cpu: 200, playerScore: 0, cpuScore: 0,
+    state: "ready", difficulty: "medium", raf: 0, last: 0, player: 200, cpu: 200, playerScore: 0, cpuScore: 0,
     rallies: 0, ball: { x: 400, y: 250, vx: 300, vy: 115 }, keys: new Set(), best: 0
   };
-  try { pong.best = number(localStorage.getItem("arcadia-best-pong")); } catch (_) {}
-  const paddleHeight = 100, paddleWidth = 12;
+  const paddleWidth = 12;
+  const pongSettings = () => PONG_DIFFICULTIES[pong.difficulty];
+  const paddleHeight = () => pongSettings().paddleHeight;
+  function loadPongBest() {
+    try { pong.best = number(localStorage.getItem("arcadia-best-pong-" + pong.difficulty)); } catch (_) { pong.best = 0; }
+  }
+  loadPongBest();
 
   function resetBall(towardPlayer = false) {
     const angle = (Math.random() * 0.65 - 0.325);
-    const speed = 300;
+    const speed = pongSettings().ballSpeed;
     pong.ball = { x: 400, y: 250, vx: Math.cos(angle) * speed * (towardPlayer ? -1 : 1), vy: Math.sin(angle) * speed };
+  }
+  function capBallSpeed() {
+    const speed = Math.hypot(pong.ball.vx, pong.ball.vy);
+    const maximum = pongSettings().ballSpeed * 1.65;
+    if (speed > maximum) {
+      pong.ball.vx = pong.ball.vx / speed * maximum;
+      pong.ball.vy = pong.ball.vy / speed * maximum;
+    }
   }
   function pongStatus(value) { pongStatusNode.textContent = value; }
   function drawPong() {
+    const height = paddleHeight();
     ctx.clearRect(0, 0, 800, 500);
     ctx.fillStyle = "#121c2c";
     ctx.fillRect(0, 0, 800, 500);
     ctx.fillStyle = "rgba(185,205,235,.22)";
     for (let y = 12; y < 500; y += 28) ctx.fillRect(397, y, 6, 14);
     ctx.fillStyle = "#8ee6cb";
-    ctx.fillRect(30, pong.player, paddleWidth, paddleHeight);
+    ctx.fillRect(30, pong.player, paddleWidth, height);
     ctx.fillStyle = "#81a9ff";
-    ctx.fillRect(758, pong.cpu, paddleWidth, paddleHeight);
+    ctx.fillRect(758, pong.cpu, paddleWidth, height);
     ctx.fillStyle = "#f4f6fb";
     ctx.beginPath(); ctx.arc(pong.ball.x, pong.ball.y, 9, 0, Math.PI * 2); ctx.fill();
     if (pong.state !== "running") {
@@ -210,9 +239,9 @@
     pongStatus(pong.playerScore > pong.cpuScore ? text("Gewonnen", "Won") : text("Verloren", "Lost"));
     if (pong.rallies > pong.best) {
       pong.best = pong.rallies;
-      try { localStorage.setItem("arcadia-best-pong", String(pong.best)); } catch (_) {}
+      try { localStorage.setItem("arcadia-best-pong-" + pong.difficulty, String(pong.best)); } catch (_) {}
     }
-    if (window.ArcadiaScores) window.ArcadiaScores.submit("pong", pong.rallies);
+    if (window.ArcadiaScores) window.ArcadiaScores.submit("pong-" + pong.difficulty, pong.rallies);
     syncPong();
   }
   function stepPong(now) {
@@ -220,19 +249,23 @@
     const dt = Math.min(0.035, (now - (pong.last || now)) / 1000);
     pong.last = now;
     const playerDirection = (pong.keys.has("arrowdown") || pong.keys.has("s") ? 1 : 0) - (pong.keys.has("arrowup") || pong.keys.has("w") ? 1 : 0);
-    pong.player = Math.max(0, Math.min(500 - paddleHeight, pong.player + playerDirection * 390 * dt));
-    const target = pong.ball.vx > 0 ? pong.ball.y - paddleHeight / 2 : 200;
-    pong.cpu += Math.max(-300 * dt, Math.min(300 * dt, target - pong.cpu));
+    const settings = pongSettings();
+    const height = paddleHeight();
+    pong.player = Math.max(0, Math.min(500 - height, pong.player + playerDirection * settings.playerSpeed * dt));
+    const target = pong.ball.vx > 0 ? pong.ball.y - height / 2 : (500 - height) / 2;
+    pong.cpu = Math.max(0, Math.min(500 - height, pong.cpu + Math.max(-settings.cpuSpeed * dt, Math.min(settings.cpuSpeed * dt, target - pong.cpu))));
     pong.ball.x += pong.ball.vx * dt;
     pong.ball.y += pong.ball.vy * dt;
     if (pong.ball.y < 9 || pong.ball.y > 491) pong.ball.vy *= -1;
-    if (pong.ball.vx < 0 && pong.ball.x < 42 && pong.ball.x > 25 && pong.ball.y >= pong.player - 9 && pong.ball.y <= pong.player + paddleHeight + 9) {
+    if (pong.ball.vx < 0 && pong.ball.x < 42 && pong.ball.x > 25 && pong.ball.y >= pong.player - 9 && pong.ball.y <= pong.player + height + 9) {
       pong.ball.x = 42; pong.ball.vx = Math.abs(pong.ball.vx) * 1.035;
-      pong.ball.vy += ((pong.ball.y - (pong.player + paddleHeight / 2)) / 50) * 85;
+      pong.ball.vy += ((pong.ball.y - (pong.player + height / 2)) / (height / 2)) * 85;
+      capBallSpeed();
       pong.rallies++;
-    } else if (pong.ball.vx > 0 && pong.ball.x > 758 && pong.ball.x < 775 && pong.ball.y >= pong.cpu - 9 && pong.ball.y <= pong.cpu + paddleHeight + 9) {
+    } else if (pong.ball.vx > 0 && pong.ball.x > 758 && pong.ball.x < 775 && pong.ball.y >= pong.cpu - 9 && pong.ball.y <= pong.cpu + height + 9) {
       pong.ball.x = 758; pong.ball.vx = -Math.abs(pong.ball.vx) * 1.025;
-      pong.ball.vy += ((pong.ball.y - (pong.cpu + paddleHeight / 2)) / 54) * 75;
+      pong.ball.vy += ((pong.ball.y - (pong.cpu + height / 2)) / (height / 2)) * 75;
+      capBallSpeed();
       pong.rallies++;
     }
     if (pong.ball.x < -15 || pong.ball.x > 815) {
@@ -263,10 +296,24 @@
   window.arcadiaPauseCoreGames = () => pong.pause();
   function restartPong() {
     cancelAnimationFrame(pong.raf);
-    pong.state = "ready"; pong.player = 200; pong.cpu = 200;
+    pong.state = "ready"; pong.player = (500 - paddleHeight()) / 2; pong.cpu = (500 - paddleHeight()) / 2;
     pong.playerScore = 0; pong.cpuScore = 0; pong.rallies = 0;
     resetBall(); pongStatus(text("Bereit", "Ready")); syncPong();
   }
+  document.querySelectorAll("[data-pong-difficulty]").forEach(button => {
+    button.addEventListener("click", () => {
+      const difficulty = button.dataset.pongDifficulty;
+      if (!PONG_DIFFICULTIES[difficulty] || difficulty === pong.difficulty) return;
+      pong.difficulty = difficulty;
+      document.querySelectorAll("[data-pong-difficulty]").forEach(item => {
+        const selected = item.dataset.pongDifficulty === difficulty;
+        item.classList.toggle("active", selected);
+        item.setAttribute("aria-pressed", String(selected));
+      });
+      loadPongBest();
+      restartPong();
+    });
+  });
   document.querySelector("[data-pong-start]").addEventListener("click", startPong);
   document.querySelector("[data-pong-pause]").addEventListener("click", pong.pause);
   document.querySelector("[data-pong-restart]").addEventListener("click", restartPong);
@@ -281,13 +328,15 @@
   canvas.addEventListener("pointermove", event => {
     if (event.pointerType === "mouse" && event.buttons === 0) return;
     const rect = canvas.getBoundingClientRect();
-    pong.player = Math.max(0, Math.min(500 - paddleHeight, ((event.clientY - rect.top) / rect.height) * 500 - paddleHeight / 2));
+    const height = paddleHeight();
+    pong.player = Math.max(0, Math.min(500 - height, ((event.clientY - rect.top) / rect.height) * 500 - height / 2));
     if (pong.state === "running") drawPong();
   });
   canvas.addEventListener("pointerdown", event => {
     canvas.setPointerCapture(event.pointerId);
     const rect = canvas.getBoundingClientRect();
-    pong.player = Math.max(0, Math.min(500 - paddleHeight, ((event.clientY - rect.top) / rect.height) * 500 - paddleHeight / 2));
+    const height = paddleHeight();
+    pong.player = Math.max(0, Math.min(500 - height, ((event.clientY - rect.top) / rect.height) * 500 - height / 2));
     if (pong.state === "ready") startPong();
     drawPong();
   });
