@@ -168,7 +168,7 @@
       this.raf=0; this.time=0; this.lastFrame=0; this.finished=false;
       this.keys.clear(); this.particles=[]; this.mineFlagMode=false; if(this.flagButton)this.flagButton.textContent=document.documentElement.lang==="en"?"Marking: Off":"Markieren: Aus"; this.setScore(0); this.setState("ready");
       this.bestNode.textContent=this.best.toLocaleString("de-DE");
-      this.startButton.textContent="Starten";
+      this.startButton.textContent=document.documentElement.lang==="en"?"Start":"Starten";
       this.pauseButton.textContent="Pause";
       this.data={};
       const d=this.data;
@@ -827,7 +827,8 @@
     }
     drawReaction(c,d){
       c.textAlign="center";c.font="800 42px system-ui";
-      const text=d.phase==="wait"?"WARTEN":d.phase==="green"?"JETZT KLICKEN":d.early?"ZU FRÜH!":"GUT!";
+      const en=document.documentElement.lang==="en";
+      const text=d.phase==="wait"?(en?"WAIT":"WARTEN"):d.phase==="green"?(en?"CLICK NOW":"JETZT KLICKEN"):d.early?(en?"TOO EARLY!":"ZU FRÜH!"):(en?"NICE!":"GUT!");
       c.fillStyle=d.phase==="green"?"#8ee6cb":d.phase==="next"?"#ffcb79":"#a9bce2";
       c.fillText(text,W/2,210);c.font="17px system-ui";c.fillStyle="#d2def2";
       c.fillText((document.documentElement.lang==="en"?"Round ":"Runde ")+Math.min(d.round+1,d.rounds)+" / "+d.rounds,W/2,260);
