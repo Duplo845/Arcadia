@@ -246,6 +246,7 @@ async function handleAuth(request, env, diagnostic) {
         username: account.username,
         createdAt: account.created_at,
         isBanned: Boolean(account.is_banned),
+        isAdmin: isAdminUser(account, env),
         bannedAt: account.banned_at,
         banReason: account.ban_reason
       }))
