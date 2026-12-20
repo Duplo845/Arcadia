@@ -15,6 +15,7 @@
       <a href="#bibliothek" data-i18n="navLibrary">Bibliothek</a>
       <a href="#info" data-i18n="navAbout">Info</a>
     </nav>
+    <button class="account-button" id="accountOpen" type="button">Anmelden</button>
     <button class="language-button" id="languageToggle" type="button" aria-label="Sprache wechseln">EN</button>
   </header>
 
@@ -156,5 +157,43 @@
 
   <footer><span>© <span id="year"></span> Arcadia</span><span data-i18n="footerText">Mit Sorgfalt gestaltet.</span></footer>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <dialog class="account-dialog" id="accountDialog" aria-labelledby="accountTitle">
+    <section class="account-panel">
+      <div class="account-heading">
+        <div>
+          <p class="eyebrow">ARCADIA ACCOUNT</p>
+          <h2 id="accountTitle">Bei Arcadia anmelden</h2>
+        </div>
+        <button class="account-close" id="accountClose" type="button" aria-label="Schließen">×</button>
+      </div>
+      <p class="account-description" id="accountDescription">Melde dich mit deinem Benutzernamen an.</p>
+
+      <div id="accountAuthView">
+        <label class="account-field">
+          <span id="accountUsernameLabel">Benutzername</span>
+          <input id="accountUsername" type="text" autocomplete="username" minlength="3" maxlength="20" required spellcheck="false">
+        </label>
+        <label class="account-field">
+          <span id="accountPasswordLabel">Passwort</span>
+          <input id="accountPassword" type="password" autocomplete="current-password" maxlength="128">
+        </label>
+        <p class="account-hint" id="accountHint">Das Passwort ist optional. Ohne Passwort kann jeder mit Zugriff auf dieses Gerät den Namen verwenden.</p>
+        <p class="account-notice" id="accountNotice" role="status" aria-live="polite"></p>
+        <button class="account-submit" id="accountSubmit" type="button">Anmelden</button>
+        <button class="account-switch" id="accountSwitch" type="button">Noch kein Konto? Konto erstellen</button>
+      </div>
+
+      <div id="accountProfileView" hidden>
+        <p class="account-profile-label" id="accountProfileLabel">Du bist angemeldet als</p>
+        <p class="account-profile-name" id="accountProfileName"></p>
+        <p class="account-hint" id="accountRememberHint">Du bleibst auf diesem Gerät in diesem Browser angemeldet.</p>
+        <button class="account-submit" id="accountLogout" type="button">Abmelden</button>
+      </div>
+
+      <p class="account-local-note" id="accountLocalNote">Dieses Konto wird nur in diesem Browser auf diesem Gerät gespeichert. Browserdaten löschen bedeutet auch, dass die Konten verloren gehen.</p>
+    </section>
+  </dialog>
+  <script src="account.js" defer></script>
 </body>
 </html>
