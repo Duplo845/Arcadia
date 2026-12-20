@@ -80,12 +80,16 @@
       this.flagButton.type="button";
       this.flagButton.hidden=def.id!=="minesweeper";
       this.mineFlagMode=false;
+      this.hintButton = $("button","snake-action","Hinweis");
+      this.hintButton.type="button";
+      this.hintButton.hidden=def.id!=="laser-logic";
       [this.startButton,this.pauseButton,this.restartButton,this.soundButton].forEach(b=>b.type="button");
-      controls.append(this.startButton,this.pauseButton,this.restartButton,this.soundButton,this.flagButton);
+      controls.append(this.startButton,this.pauseButton,this.restartButton,this.soundButton,this.flagButton,this.hintButton);
       this.flagButton.addEventListener("click",()=>{
         this.mineFlagMode=!this.mineFlagMode;
         this.updateLanguage();
       });
+      this.hintButton.addEventListener("click",()=>this.laserHint());
       this.hint = $("p","controls-hint",def.hint);
       this.shell.append(metrics,this.canvas,controls,this.hint);
 
@@ -130,6 +134,7 @@
       this.metricLabels[1].textContent="Status";
       this.metricLabels[2].textContent=en?"Best":"Rekord";
       this.startButton.textContent=en?(this.state==="over"?"Play again":this.state==="paused"?"Resume":"Start"):this.state==="over"?"Erneut spielen":this.state==="paused"?"Weiter":"Starten";
+      this.hintButton.textContent=en?"Hint":"Hinweis";
       this.pauseButton.textContent="Pause";
       this.restartButton.textContent=en?"Restart":"Neu starten";
       this.soundButton.textContent=this.soundOn?(en?"Sound: On":"Ton: An"):(en?"Sound: Off":"Ton: Aus");
@@ -166,7 +171,7 @@
     reset() {
       if(this.raf) cancelAnimationFrame(this.raf);
       this.raf=0; this.time=0; this.lastFrame=0; this.finished=false;
-      this.keys.clear(); this.particles=[]; this.mineFlagMode=false; if(this.flagButton)this.flagButton.textContent=document.documentElement.lang==="en"?"Marking: Off":"Markieren: Aus"; this.setScore(0); this.setState("ready");
+      this.keys.clear(); this.particles=[]; this.mineFlagMode=false; if(this.flagButton)this.flagButton.textContent=document.documentElement.lang==="en"?"Marking: Off":"Markieren: Aus"; if(this.hintButton)this.hintButton.textContent=document.documentElement.lang==="en"?"Hint":"Hinweis"; this.setScore(0); this.setState("ready");
       this.bestNode.textContent=this.best.toLocaleString("de-DE");
       this.startButton.textContent=document.documentElement.lang==="en"?"Start":"Starten";
       this.pauseButton.textContent="Pause";
@@ -214,8 +219,12 @@
         case "reaction-rush":
           d.round=0; d.rounds=5; d.phase="wait"; d.delay=rand(1.4,3.2); d.phaseTime=0; d.reactionTotal=0; d.lastReaction=0; d.early=false; break;
         case "laser-logic":
-          d.grid=5; d.cell=65; d.offsetX=197.5; d.offsetY=62.5; d.moves=0; d.lights=Array(25).fill(false);
-          for(let k=0;k<11;k++) this.toggleLight(Math.floor(rand(0,25)));
+          d.grid=5; d.cell=65; d.offsetX=197.5; d.offsetY=62.5; d.moves=0; d.hintCell=-1; d.lights=Array(25).fill(false);
+          {
+            const scramble=Array.from({length:25},(_,i)=>i);
+            for(let i=scramble.length-1;i>0;i--){const j=Math.floor(rand(0,i+1));[scramble[i],scramble[j]]=[scramble[j],scramble[i]];}
+            scramble.slice(0,8).forEach(index=>this.toggleLight(index));
+          }
           break;
       }
       this.updateScoreDisplay();
@@ -742,10 +751,43 @@
       });
     }
 
+    solveLights() {
+      const n=5;
+      for(let mask=0;mask<(1<<n);mask++){
+        const grid=this.data.lights.slice();
+        const moves=[];
+        const press=index=>{
+          const row=Math.floor(index/n),col=index%n;
+          [[0,0],[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dy])=>{
+            const x=col+dx,y=row+dy;
+            if(x>=0&&x<n&&y>=0&&y<n)grid[y*n+x]=!grid[y*n+x];
+          });
+          moves.push(index);
+        };
+        for(let col=0;col<n;col++)if(mask&(1<<col))press(col);
+        for(let row=1;row<n;row++){
+          for(let col=0;col<n;col++)if(grid[(row-1)*n+col])press(row*n+col);
+        }
+        if(grid.every(value=>!value))return moves;
+      }
+      return null;
+    }
+
+    laserHint() {
+      if(this.id!=="laser-logic"||this.state==="over")return;
+      if(this.state==="ready")this.start();
+      const solution=this.solveLights();
+      if(!solution||!solution.length)return;
+      this.data.hintCell=solution[0];
+      this.playSound("step");
+      this.draw();
+    }
+
     laserPick(p) {
       const d=this.data,col=Math.floor((p.x-d.offsetX)/d.cell),row=Math.floor((p.y-d.offsetY)/d.cell);
       if(col<0||row<0||col>=5||row>=5)return;
-      this.toggleLight(row*5+col);d.moves++;this.playSound("step");
+      const index=row*5+col;
+      this.toggleLight(index);d.hintCell=-1;d.moves++;this.playSound("step");
       if(d.lights.every(v=>!v)){this.setScore(Math.max(100,1000-d.moves*25));this.burst(W/2,H/2,"#8ee6cb",30);this.finish();}
     }
 
