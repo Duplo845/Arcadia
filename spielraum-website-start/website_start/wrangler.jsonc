@@ -13,5 +13,8 @@
       "database_name": "arcadia-accounts",
       "database_id": "ddd1a729-bf98-4154-ad0e-3c4947472f3b"
     }
-  ]
+  ],
+  "observability": {
+    "enabled": true
+  }
 }
