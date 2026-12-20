@@ -192,6 +192,15 @@ async function handleAuth(request, env) {
   const url = new URL(request.url);
   const path = url.pathname;
 
+  if (path === "/api/auth/health" && request.method === "GET") {
+    const probe = await db.prepare("SELECT 1 AS connected").first();
+    return json({
+      ok: true,
+      database: probe && probe.connected === 1 ? "connected" : "unknown",
+      schema: "ready"
+    });
+  }
+
   if (request.method === "POST" && !originAllowed(request)) {
     return json({ ok: false, message: "Ungültige Anfrage." }, 403);
   }
@@ -311,9 +320,19 @@ export default {
       try {
         return await handleAuth(request, env);
       } catch (error) {
+        const reference = crypto.randomUUID();
+        // Keep internal diagnostics in Cloudflare Worker logs; never return SQL details to browsers.
+        console.error("Arcadia auth failure", {
+          reference,
+          name: error && error.name ? error.name : "Error",
+          message: error && error.message ? error.message : String(error),
+          stack: error && error.stack ? error.stack : ""
+        });
         return json({
           ok: false,
-          message: "Der Kontodienst ist gerade nicht verfügbar."
+          code: "internal_error",
+          reference,
+          message: "Der Kontodienst ist gerade nicht verfügbar. Fehler-ID: " + reference
         }, 500);
       }
     }
