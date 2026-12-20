@@ -9,16 +9,16 @@
     { id:"space-defender", name:"Space Defender", hint:"A/D oder Pfeiltasten bewegen, Leertaste schießt. Touch: Tippe auf deine gewünschte Position zum Bewegen und Schießen.", hintEn:"Move with A/D or arrows and shoot with Space. Touch: tap where you want to move and shoot.", category:"arcade" },
     { id:"cloud-hop", name:"Cloud Hop", hint:"Klicke, tippe oder drücke Leertaste, um zu fliegen.", hintEn:"Click, tap or press Space to flap.", category:"arcade" },
     { id:"sky-climber", name:"Sky Climber", hint:"Mit A/D oder Pfeiltasten bewegen. Touch: Tippe links oder rechts auf das Feld.", hintEn:"Move with A/D or arrows. Touch: tap the left or right side of the field.", category:"arcade" },
-    { id:"memory-match", name:"Memory Match", hint:"Finde alle acht Paare mit möglichst wenigen Zügen.", hintEn:"Find all eight pairs in as few moves as possible.", category:"puzzle" },
-    { id:"minesweeper", name:"Minesweeper", hint:"Klicke Felder auf. Rechtsklick oder die Markieren-Taste setzt eine Flagge.", hintEn:"Reveal tiles. Right-click or use the Marking button to place a flag.", category:"puzzle" },
+    { id:"memory-match", name:"Memory Match", hint:"Finde alle acht Paare. Jeder Versuch mit zwei Karten zählt als ein Zug – möglichst wenige Züge gewinnen.", hintEn:"Find all eight pairs. Each two-card attempt counts as one move – fewer moves wins.", category:"puzzle" },
+    { id:"minesweeper", name:"Minesweeper", hint:"Klassisches Minesweeper: Zahlen zeigen Minen in den 8 Nachbarfeldern. Linksklick öffnet, Rechtsklick markiert. Der erste Klick ist sicher.", hintEn:"Classic Minesweeper: numbers show mines in the 8 neighboring tiles. Left-click reveals, right-click flags. The first click is safe.", category:"puzzle" },
     { id:"simon-sequence", name:"Simon Sequence", hint:"Merke dir die Farbreihenfolge und wiederhole sie mit 1–4.", hintEn:"Remember the color sequence and repeat it with 1–4.", category:"puzzle" },
     { id:"mole-mania", name:"Mole Mania", hint:"Klicke die Maulwürfe, bevor sie wieder verschwinden.", hintEn:"Click the moles before they disappear.", category:"arcade" },
     { id:"bubble-burst", name:"Bubble Burst", hint:"Lass in 30 Sekunden so viele Blasen wie möglich platzen.", hintEn:"Pop as many bubbles as possible in 30 seconds.", category:"arcade" },
     { id:"tower-stack", name:"Tower Stack", hint:"Klicke oder drücke Leertaste, um den beweglichen Block abzusetzen.", hintEn:"Click or press Space to drop the moving block.", category:"arcade" },
     { id:"neon-dash", name:"Neon Dash", hint:"Springe mit Leertaste, W oder Klick über Hindernisse.", hintEn:"Jump with Space, W or click to avoid obstacles.", category:"arcade" },
-    { id:"orbit-guard", name:"Orbit Guard", hint:"Weiche den roten Gefahren aus. A/D, Pfeiltasten oder links/rechts tippen.", hintEn:"Avoid the red hazards. Use A/D, arrows or tap left/right.", category:"arcade" },
+    { id:"orbit-guard", name:"Orbit Guard", hint:"Du bist der grüne Punkt auf dem Ring. Bewege ihn mit A/D, Pfeiltasten oder Tippen um den Planeten und weiche den roten Punkten aus.", hintEn:"You are the green dot on the ring. Use A/D, arrows or taps to orbit the planet and avoid the red dots.", category:"arcade" },
     { id:"reaction-rush", name:"Reaction Rush", hint:"Warte auf GRÜN und klicke so schnell wie möglich. Nicht zu früh!", hintEn:"Wait for GREEN and click as fast as possible. Not too early!", category:"puzzle" },
-    { id:"laser-logic", name:"Laser Logic", hint:"Schalte alle Lichter aus. Ein Klick ändert das Feld und seine Nachbarn.", hintEn:"Turn off every light. Each click toggles a tile and its neighbors.", category:"puzzle" }
+    { id:"laser-logic", name:"Laser Logic", hint:"Klicke ein Feld: Es schaltet sich selbst und seine direkten Nachbarn um. Ziel: alle Felder ausschalten. Der Hinweis-Button zeigt einen Lösungszug.", hintEn:"Click a tile: it toggles itself and its direct neighbors. Goal: turn every light off. The Hint button reveals a valid move.", category:"puzzle" }
   ];
 
   const COLORS = ["#8ee6cb", "#81a9ff", "#ffcb79", "#ff8ba7", "#c5a0ff"];
@@ -198,9 +198,9 @@
           d.open=[]; d.matched=new Set(); d.lock=0; d.moves=0; break;
         case "minesweeper":
           d.cols=10; d.rows=8; d.mines=12; d.tiles=Array.from({length:80},()=>({mine:false,n:0,open:false,flag:false}));
-          d.first=true; d.flags=0; d.revealed=0; break;
+          d.first=true; d.flags=0; d.revealed=0; d.lost=false; d.explodedIndex=-1; break;
         case "simon-sequence":
-          d.sequence=[]; d.input=0; d.playIndex=0; d.playTimer=0; d.active=-1; d.playing=false; d.step=0; break;
+          d.sequence=[]; d.input=0; d.playIndex=0; d.playTimer=0; d.active=-1; d.playing=false; d.step=0; d.totalSteps=0; break;
         case "mole-mania":
           d.active=Math.floor(rand(0,9)); d.switchTimer=.3; d.remaining=30; d.hit=0; break;
         case "bubble-burst":
@@ -506,32 +506,35 @@
     }
 
     memoryPick(p) {
-      const col=Math.floor((p.x-70)/145),row=Math.floor((p.y-65)/89);
+      const col=Math.floor((p.x-76)/145),row=Math.floor((p.y-65)/89);
       if(col<0||col>3||row<0||row>3||this.data.lock>0)return;
+      const cardX=76+col*145,cardY=65+row*89;
+      if(p.x<cardX||p.x>cardX+126||p.y<cardY||p.y>cardY+72)return;
       const d=this.data,index=row*4+col;
       if(d.matched.has(index)||d.open.includes(index))return;
       d.open.push(index);this.playSound("step");
       if(d.open.length===2){
-        d.moves++;
+        d.moves++;this.setScore(d.moves);
         const [a,b]=d.open;
         if(d.deck[a]===d.deck[b]){
-          d.matched.add(a);d.matched.add(b);d.open=[];this.setScore(this.score+100);this.burst(p.x,p.y,"#8ee6cb",9);this.playSound("win");
+          d.matched.add(a);d.matched.add(b);d.open=[];this.burst(p.x,p.y,"#8ee6cb",9);this.playSound("win");
           if(d.matched.size===16)this.finish();
         }else d.lock=.72;
       }
     }
 
+    
+
     placeMines(safeIndex) {
-      const d=this.data;
+      const d=this.data,safeX=safeIndex%d.cols,safeY=Math.floor(safeIndex/d.cols);
       let placed=0;
       while(placed<d.mines){
-        const i=Math.floor(rand(0,d.tiles.length));
-        if(i===safeIndex||d.tiles[i].mine)continue;
+        const i=Math.floor(rand(0,d.tiles.length)),x=i%d.cols,y=Math.floor(i/d.cols);
+        if(Math.abs(x-safeX)<=1&&Math.abs(y-safeY)<=1||d.tiles[i].mine)continue;
         d.tiles[i].mine=true;placed++;
       }
       for(let i=0;i<d.tiles.length;i++){
-        const x=i%d.cols,y=Math.floor(i/d.cols);
-        let n=0;
+        const x=i%d.cols,y=Math.floor(i/d.cols);let n=0;
         for(let yy=-1;yy<=1;yy++)for(let xx=-1;xx<=1;xx++){
           const nx=x+xx,ny=y+yy;if(nx<0||ny<0||nx>=d.cols||ny>=d.rows)continue;
           if(d.tiles[ny*d.cols+nx].mine)n++;
@@ -540,32 +543,46 @@
       }
     }
 
+    
+
     revealMine(i) {
       const d=this.data,t=d.tiles[i];
-      if(!t||t.open||t.flag)return;
-      t.open=true;d.revealed++;
-      if(t.mine){this.burst(110+(i%d.cols)*50,90+Math.floor(i/d.cols)*42,"#ff829b",16);this.finish();return;}
-      this.setScore(d.revealed);
+      if(!t||t.open||t.flag||this.state==="over")return;
+      t.open=true;
+      if(t.mine){
+        d.lost=true;d.explodedIndex=i;
+        this.burst(110+(i%d.cols)*50,90+Math.floor(i/d.cols)*42,"#ff829b",16);
+        this.playSound("bad");this.finish();return;
+      }
+      d.revealed++;this.setScore(d.revealed);
       if(t.n===0){
         const x=i%d.cols,y=Math.floor(i/d.cols);
         for(let yy=-1;yy<=1;yy++)for(let xx=-1;xx<=1;xx++){
           const nx=x+xx,ny=y+yy;if(nx<0||ny<0||nx>=d.cols||ny>=d.rows)continue;
-          const ni=ny*d.cols+nx;if(!d.tiles[ni].open)this.revealMine(ni);
+          const ni=ny*d.cols+nx;
+          if(!d.tiles[ni].open&&!d.tiles[ni].flag)this.revealMine(ni);
           if(this.state==="over")return;
         }
       }
       if(d.revealed===d.tiles.length-d.mines){this.setScore(100+d.revealed);this.finish();}
     }
 
+    
+
     minePick(p,flag) {
-      const d=this.data;
-      const col=Math.floor((p.x-110)/50),row=Math.floor((p.y-74)/42);
-      if(col<0||col>=d.cols||row<0||row>=d.rows)return;
+      const d=this.data,col=Math.floor((p.x-110)/50),row=Math.floor((p.y-74)/42);
+      if(col<0||col>=d.cols||row<0||row>=d.rows||this.state==="over")return;
       const i=row*d.cols+col,t=d.tiles[i];
-      if(flag){if(!t.open){t.flag=!t.flag;d.flags+=t.flag?1:-1;this.playSound("step");}return;}
+      if(flag){
+        if(!t.open&&(t.flag||d.flags<d.mines)){t.flag=!t.flag;d.flags+=t.flag?1:-1;this.playSound("step");this.draw();}
+        return;
+      }
+      if(t.flag)return;
       if(d.first){this.placeMines(i);d.first=false;}
-      this.revealMine(i);
+      this.revealMine(i);this.draw();
     }
+
+    
 
     nextSimon() {
       const d=this.data;d.sequence.push(Math.floor(rand(0,4)));d.playIndex=0;d.playTimer=.35;d.active=-1;d.playing=true;d.input=0;
@@ -590,10 +607,12 @@
       if(this.state!=="running"||d.playing||index<0||index>3)return;
       d.active=index;this.playSound("hit");
       if(d.sequence[d.input]!==index){this.finish();return;}
-      d.input++;this.setScore((d.sequence.length-1)*100+d.input*10);
+      d.input++;d.totalSteps++;this.setScore(d.totalSteps);
       this.burst(240+(index%2)*240,150+Math.floor(index/2)*150,COLORS[index],5);
       if(d.input>=d.sequence.length){if(d.sequence.length>=18){this.finish();return;}d.active=-1;d.step++;this.nextSimon();}
     }
+
+    
 
     padAt(p){return (p.x>=W/2?1:0)+(p.y>=H/2?2:0);}
 
@@ -660,26 +679,38 @@
       p.vy+=1250*dt;p.y+=p.vy*dt;
       if(p.y>=370){p.y=370;p.vy=0;p.ground=true;}
       d.spawn-=dt;
-      if(d.spawn<=0){d.obstacles.push({x:W+30,y:rand(340,385),w:rand(24,40),h:rand(34,66)});d.spawn=rand(.95,1.5);}
-      const speed=290+Math.min(180,this.time*7);
+      if(d.spawn<=0){d.obstacles.push({x:W+30,w:rand(26,38),h:rand(30,58)});d.spawn=rand(1.05,1.5);}
+      const speed=285+Math.min(125,this.time*4.5);
       for(const o of d.obstacles)o.x-=speed*dt;
       d.obstacles=d.obstacles.filter(o=>o.x>-60);
-      this.setScore(Math.floor(this.time*10));
-      if(d.obstacles.some(o=>o.x<p.x+20&&o.x+o.w>p.x-18&&p.y+18>o.y-o.h))this.finish();
+      this.setScore(Math.floor(this.time));
+      const playerLeft=p.x-16,playerRight=p.x+16,playerTop=p.y-17,playerBottom=p.y+17;
+      if(d.obstacles.some(o=>{
+        const obstacleTop=390-o.h;
+        return playerRight>o.x+2&&playerLeft<o.x+o.w-2&&playerBottom>obstacleTop+2&&playerTop<390;
+      }))this.finish();
     }
+
+    
 
     updateOrbit(dt) {
       const d=this.data;
-      if(this.keys.has("a")||this.keys.has("arrowleft"))d.angle-=2.7*dt;
-      if(this.keys.has("d")||this.keys.has("arrowright"))d.angle+=2.7*dt;
+      if(this.keys.has("a")||this.keys.has("arrowleft"))d.angle-=2.9*dt;
+      if(this.keys.has("d")||this.keys.has("arrowright"))d.angle+=2.9*dt;
       d.spawn-=dt;
-      if(d.spawn<=0){d.hazards.push({a:rand(0,Math.PI*2),r:245,spin:rand(-.45,.45),speed:rand(74,112)});d.spawn=rand(.6,1.05);}
+      if(d.spawn<=0){d.hazards.push({a:rand(0,Math.PI*2),r:245,spin:rand(-.16,.16),speed:rand(78,100)});d.spawn=rand(.82,1.12);}
       for(const h of d.hazards){h.a+=h.spin*dt;h.r-=h.speed*dt;}
       const player={x:d.center.x+Math.cos(d.angle)*d.orbit,y:d.center.y+Math.sin(d.angle)*d.orbit};
-      if(d.hazards.some(h=>h.r<d.orbit+9&&h.r>d.orbit-18&&Math.abs(Math.atan2(Math.sin(h.a-d.angle),Math.cos(h.a-d.angle)))<.17)){this.finish();return;}
-      d.hazards=d.hazards.filter(h=>h.r>45);
-      this.setScore(Math.floor(this.time*10));
+      const collision=d.hazards.some(h=>{
+        const hazard={x:d.center.x+Math.cos(h.a)*h.r,y:d.center.y+Math.sin(h.a)*h.r};
+        return Math.hypot(player.x-hazard.x,player.y-hazard.y)<25;
+      });
+      if(collision){this.finish();return;}
+      d.hazards=d.hazards.filter(h=>h.r>42);
+      this.setScore(Math.floor(this.time));
     }
+
+    
 
     updateReaction(dt) {
       const d=this.data;d.phaseTime+=dt;
