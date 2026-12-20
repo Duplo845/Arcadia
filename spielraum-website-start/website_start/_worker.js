@@ -307,6 +307,30 @@ async function handleAuth(request, env, diagnostic) {
     return json({ ok: true, scores });
   }
 
+  if (path === "/api/leaderboards" && request.method === "GET") {
+    const requested = (url.searchParams.get("games") || "").split(",").filter(Boolean);
+    const gameIds = [...new Set(requested)];
+    if (!gameIds.length || gameIds.length > 4 ||
+        gameIds.some(gameId => !/^[a-z0-9][a-z0-9-]{0,39}$/.test(gameId))) {
+      return json({ ok: false, message: "Ungültige Spielauswahl." }, 400);
+    }
+    diagnostic.stage = "leaderboard_batch_fetch";
+    const placeholders = gameIds.map((_, index) => "?" + (index + 1)).join(", ");
+    const result = await db.prepare(
+      "SELECT game_scores.game_id, users.username, game_scores.best_score FROM game_scores JOIN users ON users.id = game_scores.user_id WHERE game_scores.game_id IN (" + placeholders + ") AND COALESCE(users.is_banned, 0) = 0 ORDER BY game_scores.game_id ASC, CASE WHEN game_scores.game_id IN ('memory-match','laser-logic','laser-logic-no-hints','laser-logic-hints') THEN game_scores.best_score END ASC, CASE WHEN game_scores.game_id NOT IN ('memory-match','laser-logic','laser-logic-no-hints','laser-logic-hints') THEN game_scores.best_score END DESC, game_scores.updated_at ASC, users.username_norm ASC"
+    ).bind(...gameIds).all();
+    const leaderboards = Object.fromEntries(gameIds.map(gameId => [gameId, []]));
+    for (const entry of result.results || []) {
+      const entries = leaderboards[entry.game_id];
+      entries.push({
+        rank: entries.length + 1,
+        username: entry.username,
+        score: entry.best_score
+      });
+    }
+    return json({ ok: true, leaderboards });
+  }
+
   const leaderboardMatch = path.match(/^\/api\/leaderboards\/([a-z0-9][a-z0-9-]{0,39})$/);
   if (leaderboardMatch && request.method === "GET") {
     const gameId = leaderboardMatch[1];
@@ -366,23 +390,38 @@ async function handleAuth(request, env, diagnostic) {
     ).bind(gameId, user.id, score, now, hintUsed?1:0).run();
 
     diagnostic.stage = "leaderboard_submit_result";
-    const personal = await db.prepare(
-      "SELECT best_score FROM game_scores WHERE game_id = ?1 AND user_id = ?2"
-    ).bind(gameId, user.id).first();
+    const leaderboard = await db.prepare(
+      "SELECT users.username, game_scores.best_score FROM game_scores JOIN users ON users.id = game_scores.user_id WHERE game_scores.game_id = ?1 AND COALESCE(users.is_banned, 0) = 0 ORDER BY CASE WHEN game_scores.game_id IN ('memory-match','laser-logic','laser-logic-no-hints','laser-logic-hints') THEN game_scores.best_score END ASC, CASE WHEN game_scores.game_id NOT IN ('memory-match','laser-logic','laser-logic-no-hints','laser-logic-hints') THEN game_scores.best_score END DESC, game_scores.updated_at ASC, users.username_norm ASC LIMIT 10"
+    ).bind(gameId).all();
+    const entries = (leaderboard.results || []).map((entry, index) => ({
+      rank: index + 1,
+      username: entry.username,
+      score: entry.best_score
+    }));
     return json({
       ok: true,
       gameId,
-      bestScore: personal ? personal.best_score : score,
-      improved
+      bestScore: improved ? score : (previous ? previous.best_score : score),
+      improved,
+      entries
     });
   }
 
   if (path === "/api/auth/me" && request.method === "GET") {
     diagnostic.stage = "session_lookup";
     const user = await currentUser(request, db);
-    return user
-      ? json({ ok: true, user: { username: user.username } })
-      : json({ ok: true, user: null }, 200, { "Set-Cookie": sessionCookie("", 0) });
+    if (!user) {
+      return json({ ok: true, user: null, scores: null }, 200, {
+        "Set-Cookie": sessionCookie("", 0)
+      });
+    }
+    diagnostic.stage = "session_scores_fetch";
+    const result = await db.prepare(
+      "SELECT game_id, best_score FROM game_scores WHERE user_id = ?1"
+    ).bind(user.id).all();
+    const scores = {};
+    for (const entry of result.results || []) scores[entry.game_id] = Number(entry.best_score);
+    return json({ ok: true, user: { username: user.username }, scores });
   }
 
   if (path === "/api/auth/admin/accounts" && request.method === "GET") {
