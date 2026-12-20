@@ -484,7 +484,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    if (url.pathname === "/admin" || url.pathname === "/admin.html") {
+    if (["/admin", "/admin.html", "/admin.css", "/admin.js"].includes(url.pathname)) {
       if (!env.DB || !env.ASSETS || !["GET", "HEAD"].includes(request.method)) {
         return new Response("Not Found", { status: 404 });
       }
