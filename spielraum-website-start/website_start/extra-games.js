@@ -694,7 +694,7 @@
       t.open=true;
       if(t.mine){
         d.lost=true;d.explodedIndex=i;
-        this.burst(110+(i%d.cols)*50,90+Math.floor(i/d.cols)*42,"#ff829b",16);
+        this.burst(d.offsetX+(i%d.cols)*50+25,d.offsetY+Math.floor(i/d.cols)*42+21,"#ff829b",16);
         this.playSound("bad");this.finish();return;
       }
       d.revealed++;this.setScore(d.revealed);
