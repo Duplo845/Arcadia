@@ -195,6 +195,13 @@
       "laser-logic-no-hints": "Laser Logic – Ohne Hinweise",
       "laser-logic-hints": "Laser Logic – Mit Hinweisen"
     };
+    const match=gameId.match(/^(.*)-(easy|medium|hard)(?:-(no-hints|hints))?$/);
+    if(match){
+      const base=labels[match[1]]||match[1];
+      const difficulty=match[2][0].toUpperCase()+match[2].slice(1);
+      const hintLabel=match[3]==="hints"?" · Mit Hinweisen":match[3]==="no-hints"?" · Ohne Hinweise":"";
+      return base+" · "+difficulty+hintLabel;
+    }
     return labels[gameId] || gameId;
   }
 
@@ -231,7 +238,7 @@
       const meta = document.createElement("p");
       meta.className = "account-meta";
       meta.textContent = gameLabel(score.gameId) + " · " +
-        (score.gameId === "memory-match" || score.gameId === "laser-logic" || score.gameId === "laser-logic-no-hints" || score.gameId === "laser-logic-hints" ? "Züge: " : "Highscore: ") +
+        (score.gameId.startsWith("memory-match-") || score.gameId.startsWith("laser-logic-") || score.gameId === "memory-match" || score.gameId === "laser-logic" ? "Züge: " : "Highscore: ") +
         Number(score.score).toLocaleString("de-DE");
       const date = document.createElement("p");
       date.className = "account-meta";
