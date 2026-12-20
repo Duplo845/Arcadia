@@ -46,7 +46,7 @@
       const score = document.createElement("strong");
       score.className = "leaderboard-score";
       const formattedScore=Number(entry.score).toLocaleString(language() === "de" ? "de-DE" : "en-US");
-      score.textContent = root.dataset.leaderboard === "memory-match" || root.dataset.leaderboard === "laser-logic"
+      score.textContent = root.dataset.leaderboard === "memory-match" || root.dataset.leaderboard === "laser-logic-no-hints" || root.dataset.leaderboard === "laser-logic-hints"
         ? formattedScore + (language() === "de" ? " Züge" : " moves")
         : formattedScore;
 
@@ -98,12 +98,6 @@
 
     try {
       const payload={gameId,score};
-      if(gameId==="laser-logic") {
-        if(!metadata||typeof metadata.hintUsed!=="boolean") {
-          return {ok:false,message:"Missing hint status."};
-        }
-        payload.hintUsed=metadata.hintUsed;
-      }
       const response = await fetch("/api/leaderboards/submit", {
         method: "POST",
         credentials: "same-origin",
