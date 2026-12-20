@@ -540,11 +540,9 @@ setLanguage("de");
   }
 
   function eachWrappedObject(object, callback) {
-    const firstCopy = Math.ceil((-object.length - object.x) / COLS);
-    const lastCopy = Math.floor((COLS - object.x) / COLS);
-    for (let copy = firstCopy; copy <= lastCopy; copy++) {
-      callback(object.x + copy * COLS);
-    }
+    // Render one real object only. Do not mirror it at the opposite edge:
+    // that made cars and logs appear to teleport before leaving the screen.
+    callback(object.x);
   }
 
   function logAt(x, lane) {
