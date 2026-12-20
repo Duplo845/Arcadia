@@ -434,7 +434,9 @@ setLanguage("de");
         crash: { start: 190, end: 58, duration: 0.28, volume: 0.085, type: "sawtooth" },
         water: { start: 520, end: 280, duration: 0.19, volume: 0.045, type: "sine" },
         splash: { start: 820, end: 185, duration: 0.34, volume: 0.075, type: "sine" },
-        impact: { start: 165, end: 62, duration: 0.32, volume: 0.085, type: "triangle" }
+        impact: { start: 165, end: 62, duration: 0.32, volume: 0.085, type: "triangle" },
+        bump: { start: 310, end: 105, duration: 0.22, volume: 0.075, type: "triangle" },
+        sideHit: { start: 125, end: 48, duration: 0.46, volume: 0.095, type: "sawtooth" }
       };
       const sound = presets[kind] || presets.hop;
       oscillator.type = sound.type;
@@ -552,13 +554,16 @@ setLanguage("de");
   }
 
   function vehicleAt(x, lane) {
-    return lane.objects.some(object => {
-      let found = false;
+    for (const object of lane.objects) {
+      let collision = null;
       eachWrappedObject(object, start => {
-        if (x + 0.78 > start + 0.08 && x + 0.22 < start + object.length - 0.08) found = true;
+        if (!collision && x + 0.78 > start + 0.08 && x + 0.22 < start + object.length - 0.08) {
+          collision = { object, startX: start };
+        }
       });
-      return found;
-    });
+      if (collision) return collision;
+    }
+    return null;
   }
 
   function reset() {
@@ -594,6 +599,37 @@ setLanguage("de");
     ctx.beginPath();
     ctx.roundRect(x, y, width, height, radius);
     ctx.fill();
+  }
+
+  // Draws the same vehicle sprite used by the lane renderer and collision animation.
+  function drawVehicleSprite(startX, y, object) {
+    const left = startX * TILE;
+    const width = object.length * TILE;
+    const bodyX = left + 1;
+    const bodyW = width - 2;
+    ctx.fillStyle = "rgba(0,0,0,.28)";
+    roundedRect(bodyX + 2, y + 12, bodyW, 22, 7);
+    ctx.fillStyle = "#202629";
+    roundedRect(bodyX + 3, y + 7, bodyW - 5, 27, 7);
+    ctx.fillStyle = object.color;
+    roundedRect(bodyX, y + 7, bodyW - 2, 23, 7);
+    ctx.fillStyle = "rgba(255,255,255,.2)";
+    roundedRect(bodyX + 4, y + 8, bodyW - 10, 4, 3);
+    ctx.fillStyle = "#202d35";
+    roundedRect(bodyX + bodyW * 0.27, y + 10, bodyW * 0.43, 10, 4);
+    ctx.fillStyle = "rgba(209,235,239,.68)";
+    roundedRect(bodyX + bodyW * 0.31, y + 11, bodyW * 0.34, 3, 2);
+    ctx.fillStyle = "#1c2226";
+    ctx.fillRect(bodyX + bodyW * 0.17, y + 4, 7, 6);
+    ctx.fillRect(bodyX + bodyW * 0.72, y + 4, 7, 6);
+    ctx.fillRect(bodyX + bodyW * 0.17, y + 28, 7, 6);
+    ctx.fillRect(bodyX + bodyW * 0.72, y + 28, 7, 6);
+    ctx.fillStyle = "#f4e3a2";
+    ctx.fillRect(bodyX + bodyW - 5, y + 13, 3, 4);
+    ctx.fillRect(bodyX + bodyW - 5, y + 22, 3, 4);
+    ctx.fillStyle = "#d66c62";
+    ctx.fillRect(bodyX + 1, y + 13, 3, 4);
+    ctx.fillRect(bodyX + 1, y + 22, 3, 4);
   }
 
   function drawGrass(y, depth) {
@@ -648,36 +684,13 @@ setLanguage("de");
       for (let x = 0; x < COLS; x += 2) {
         ctx.fillRect(x * TILE + 7, y + TILE / 2 - 1, 22, 2);
       }
-      lane.objects.forEach(object => eachWrappedObject(object, x => {
-        if (x > COLS || x + object.length < 0) return;
-        const left = x * TILE;
-        const width = object.length * TILE;
-        const bodyX = left + 1;
-        const bodyW = width - 2;
-        ctx.fillStyle = "rgba(0,0,0,.28)";
-        roundedRect(bodyX + 2, y + 12, bodyW, 22, 7);
-        ctx.fillStyle = "#202629";
-        roundedRect(bodyX + 3, y + 7, bodyW - 5, 27, 7);
-        ctx.fillStyle = object.color;
-        roundedRect(bodyX, y + 7, bodyW - 2, 23, 7);
-        ctx.fillStyle = "rgba(255,255,255,.2)";
-        roundedRect(bodyX + 4, y + 8, bodyW - 10, 4, 3);
-        ctx.fillStyle = "#202d35";
-        roundedRect(bodyX + bodyW * 0.27, y + 10, bodyW * 0.43, 10, 4);
-        ctx.fillStyle = "rgba(209,235,239,.68)";
-        roundedRect(bodyX + bodyW * 0.31, y + 11, bodyW * 0.34, 3, 2);
-        ctx.fillStyle = "#1c2226";
-        ctx.fillRect(bodyX + bodyW * 0.17, y + 4, 7, 6);
-        ctx.fillRect(bodyX + bodyW * 0.72, y + 4, 7, 6);
-        ctx.fillRect(bodyX + bodyW * 0.17, y + 28, 7, 6);
-        ctx.fillRect(bodyX + bodyW * 0.72, y + 28, 7, 6);
-        ctx.fillStyle = "#f4e3a2";
-        ctx.fillRect(bodyX + bodyW - 5, y + 13, 3, 4);
-        ctx.fillRect(bodyX + bodyW - 5, y + 22, 3, 4);
-        ctx.fillStyle = "#d66c62";
-        ctx.fillRect(bodyX + 1, y + 13, 3, 4);
-        ctx.fillRect(bodyX + 1, y + 22, 3, 4);
-      }));
+      lane.objects.forEach(object => {
+        if (state === "dying" && deathAnimation && deathAnimation.vehicle === object) return;
+        eachWrappedObject(object, x => {
+          if (x > COLS || x + object.length < 0) return;
+          drawVehicleSprite(x, y, object);
+        });
+      });
       return;
     }
     const waterGradient = ctx.createLinearGradient(0, y, 0, y + TILE);
@@ -756,12 +769,12 @@ setLanguage("de");
   function drawDeathEffects() {
     if (!deathAnimation) return;
     const elapsed = Math.max(0, (performance.now() - deathAnimation.started) / 1000);
-    const progress = Math.min(1, elapsed / (deathAnimation.type === "water" ? 0.98 : 0.9));
     const x = deathAnimation.x * TILE + TILE / 2;
-    const y = screenRow(deathAnimation.depth) * TILE + TILE / 2;
+    const laneY = screenRow(deathAnimation.depth) * TILE;
+    const y = laneY + TILE / 2;
 
     if (deathAnimation.type === "water") {
-      // The character finishes its short hop, then disappears into an expanding splash.
+      // A short hop followed by a splash on the water surface.
       if (elapsed < 0.16) drawPlayer();
       ctx.save();
       const ringProgress = Math.min(1, elapsed / 0.78);
@@ -796,37 +809,30 @@ setLanguage("de");
       return;
     }
 
-    // Cartoon car impact: a quick hop, a harmless flattened squash and a car passing over.
-    if (elapsed < 0.13) {
-      drawPlayer();
-      return;
-    }
-    if (elapsed < 0.66) {
-      const travel = Math.min(1, (elapsed - 0.13) / 0.43);
-      const eased = 1 - Math.pow(1 - travel, 2);
-      const carWidth = 84;
-      const carX = x - 112 + eased * 224;
-      const carY = y - 10;
+    const vehicle = deathAnimation.vehicle;
+    if (deathAnimation.type === "car-bump") {
+      // The exact car that was touched stays at its collision position and jolts.
+      const shake = elapsed < 0.24
+        ? Math.sin(elapsed * 58) * (1 - elapsed / 0.24) * 0.055
+        : 0;
+      const carX = deathAnimation.vehicleStartX + shake;
+      const kick = Math.sin(Math.min(1, elapsed / 0.42) * Math.PI);
       ctx.save();
+      ctx.translate(-deathAnimation.approachX * 12 * kick, deathAnimation.approachDepth * 12 * kick);
+      drawPlayer();
+      ctx.restore();
+      if (vehicle) drawVehicleSprite(carX, laneY, vehicle);
 
-      if (elapsed > 0.28 && elapsed < 0.58) {
-        const squash = Math.min(1, (elapsed - 0.28) / 0.12);
-        ctx.globalAlpha = 0.72;
-        ctx.fillStyle = "#f3ead4";
-        ctx.beginPath();
-        ctx.ellipse(x, y + 16, 11 + squash * 5, Math.max(2, 8 - squash * 5), 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.globalAlpha = 1;
-      }
-
-      // Little impact stars, without graphic injury detail.
-      if (elapsed < 0.42) {
+      if (elapsed < 0.48) {
+        ctx.save();
         ctx.strokeStyle = "#f2d18a";
         ctx.lineWidth = 2.5;
-        for (let i = 0; i < 4; i++) {
-          const angle = i * Math.PI / 2 + elapsed * 5;
-          const sx = x + Math.cos(angle) * (15 + elapsed * 18);
-          const sy = y - 3 + Math.sin(angle) * (10 + elapsed * 14);
+        const fade = 1 - elapsed / 0.48;
+        ctx.globalAlpha = fade;
+        for (let i = 0; i < 5; i++) {
+          const angle = i * Math.PI * 2 / 5 + elapsed * 5;
+          const sx = x + Math.cos(angle) * (15 + elapsed * 10);
+          const sy = y - 3 + Math.sin(angle) * (10 + elapsed * 10);
           ctx.beginPath();
           ctx.moveTo(sx - 3, sy - 3);
           ctx.lineTo(sx + 3, sy + 3);
@@ -834,43 +840,38 @@ setLanguage("de");
           ctx.lineTo(sx - 3, sy + 3);
           ctx.stroke();
         }
+        ctx.restore();
       }
-
-      // Small side-view car sweeps across the player.
-      ctx.fillStyle = "rgba(0,0,0,.24)";
-      roundedRect(carX + 3, carY + 17, carWidth - 5, 15, 7);
-      ctx.fillStyle = "#c97862";
-      roundedRect(carX, carY + 3, carWidth, 24, 8);
-      ctx.fillStyle = "#e9a47e";
-      roundedRect(carX + 8, carY + 5, carWidth - 16, 5, 3);
-      ctx.fillStyle = "#25404a";
-      roundedRect(carX + 27, carY + 7, 29, 10, 4);
-      ctx.fillStyle = "#cce8e7";
-      roundedRect(carX + 31, carY + 8, 21, 3, 2);
-      ctx.fillStyle = "#1c2428";
-      ctx.beginPath(); ctx.arc(carX + 18, carY + 27, 6, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(carX + 66, carY + 27, 6, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#dbe6d9";
-      ctx.beginPath(); ctx.arc(carX + 18, carY + 27, 2.5, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(carX + 66, carY + 27, 2.5, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
       return;
     }
 
-    // A few stars linger briefly after the car has passed.
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, 1 - (elapsed - 0.66) / 0.24);
-    ctx.strokeStyle = "#f2d18a";
-    ctx.lineWidth = 2;
-    for (let i = 0; i < 3; i++) {
-      const sx = x + (i - 1) * 13;
-      const sy = y - 6 - Math.sin(progress * Math.PI) * 7;
-      ctx.beginPath();
-      ctx.moveTo(sx - 3, sy - 3); ctx.lineTo(sx + 3, sy + 3);
-      ctx.moveTo(sx + 3, sy - 3); ctx.lineTo(sx - 3, sy + 3);
-      ctx.stroke();
+    if (deathAnimation.type === "car-side") {
+      // The same vehicle continues in its lane and direction, passing over the player.
+      drawPlayer();
+      if (vehicle) {
+        const carX = deathAnimation.vehicleStartX +
+          deathAnimation.vehicleDirection * deathAnimation.vehicleSpeed * elapsed;
+        drawVehicleSprite(carX, laneY, vehicle);
+      }
+      if (elapsed < 0.5) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - elapsed / 0.5);
+        ctx.strokeStyle = "#f2d18a";
+        ctx.lineWidth = 2.5;
+        for (let i = 0; i < 5; i++) {
+          const angle = i * Math.PI * 2 / 5 + elapsed * 4;
+          const sx = x + Math.cos(angle) * (16 + elapsed * 12);
+          const sy = y - 3 + Math.sin(angle) * (10 + elapsed * 12);
+          ctx.beginPath();
+          ctx.moveTo(sx - 3, sy - 3);
+          ctx.lineTo(sx + 3, sy + 3);
+          ctx.moveTo(sx + 3, sy - 3);
+          ctx.lineTo(sx - 3, sy + 3);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
     }
-    ctx.restore();
   }
 
   function drawOverlay(title, subtitle) {
@@ -905,26 +906,48 @@ setLanguage("de");
     if (state === "over") drawOverlay(t("over"), t("overHint"));
   }
 
-  function finish(cause) {
+  function finish(cause, collision = null, approach = null) {
     if (state !== "running") return;
     state = "dying";
+    const isWater = cause === "water";
+    const isSideHit = cause === "car-side";
+    let duration = isWater ? 980 : 850;
+    if (isSideHit && collision) {
+      const distance = collision.direction > 0
+        ? Math.max(0.4, playerX + 1.15 - collision.startX)
+        : Math.max(0.4, collision.startX + collision.object.length - (playerX - 0.15));
+      duration = Math.max(550, Math.min(1800, distance / Math.max(0.25, collision.speed) * 1000 + 100));
+    }
     deathAnimation = {
-      type: cause === "water" ? "water" : "car",
+      type: isWater ? "water" : isSideHit ? "car-side" : "car-bump",
       started: performance.now(),
       x: playerX,
       depth: playerDepth,
-      duration: cause === "water" ? 980 : 900
+      duration,
+      vehicle: collision ? collision.object : null,
+      vehicleStartX: collision ? collision.startX : 0,
+      vehicleDirection: collision ? collision.direction : 0,
+      vehicleSpeed: collision ? collision.speed : 0,
+      approachX: approach ? approach.x : 0,
+      approachDepth: approach ? approach.depth : 0
     };
-    playSfx(cause === "water" ? "splash" : "impact");
+    playSfx(isWater ? "splash" : isSideHit ? "sideHit" : "bump");
     updateStatus();
     draw();
   }
 
-  function checkPlayerLane() {
+  function checkPlayerLane(kind = "side", approach = null) {
     const lane = laneAt(playerDepth);
-    if (lane.type === "road" && vehicleAt(playerX, lane)) {
-      finish("car");
-      return false;
+    if (lane.type === "road") {
+      const collision = vehicleAt(playerX, lane);
+      if (collision) {
+        finish(kind === "bump" ? "car-bump" : "car-side", {
+          ...collision,
+          direction: lane.direction,
+          speed: lane.speed
+        }, approach);
+        return false;
+      }
     }
     if (lane.type === "water" && !logAt(playerX, lane)) {
       finish("water");
@@ -973,7 +996,7 @@ setLanguage("de");
       }
       updateStatus();
     }
-    checkPlayerLane();
+    checkPlayerLane("bump", { x: playerX - oldX, depth: playerDepth - oldDepth });
     draw();
   }
 
@@ -1021,7 +1044,18 @@ setLanguage("de");
   }
 
   function start() {
+    if (state === "running" || state === "dying") return;
     if (state === "over" || state === "ready") reset();
+    state = "running";
+    lastTime = 0;
+    playSfx("start");
+    updateStatus();
+    frame = requestAnimationFrame(loop);
+  }
+
+  function restart() {
+    cancelAnimationFrame(frame);
+    reset();
     state = "running";
     lastTime = 0;
     playSfx("start");
@@ -1066,10 +1100,7 @@ setLanguage("de");
     if (soundEnabled) playSfx("start");
   });
   updateSoundButton();
-  document.getElementById("roadRestart").addEventListener("click", () => {
-    reset();
-    start();
-  });
+  document.getElementById("roadRestart").addEventListener("click", restart);
   document.querySelectorAll("[data-road-dir]").forEach(button => {
     button.addEventListener("click", () => move(button.dataset.roadDir));
   });
@@ -1083,10 +1114,14 @@ setLanguage("de");
       ArrowRight: "right", d: "right", D: "right"
     };
     const direction = keys[event.key];
-    if (direction) {
+    if (event.target && event.target.closest && event.target.closest("input, textarea, select, [contenteditable='true']")) return;
+    if (event.key.toLowerCase() === "r") {
+      event.preventDefault();
+      restart();
+    } else if (direction) {
       event.preventDefault();
       move(direction);
-    } else if (event.code === "Space" && state !== "over") {
+    } else if (event.code === "Space" && state !== "over" && state !== "dying") {
       event.preventDefault();
       state === "running" ? pause() : start();
     }
