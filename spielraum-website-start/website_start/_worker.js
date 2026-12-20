@@ -134,6 +134,21 @@ async function ensureSchema(db) {
         ).bind(Math.floor(Date.now() / 1000))
       ]);
 
+      // Keep old records and assign them to Medium exactly once.
+      const legacyGames = ["snake","road-hopper","brick-breaker","asteroid-drift","space-defender","cloud-hop","sky-climber","memory-match","minesweeper","simon-sequence","mole-mania","bubble-burst","tower-stack","neon-dash","orbit-guard","reaction-rush"];
+      const difficultyMigration = legacyGames.flatMap(gameId => [
+        db.prepare("INSERT OR IGNORE INTO game_scores (game_id,user_id,best_score,updated_at,hint_used) SELECT ?1,user_id,best_score,updated_at,hint_used FROM game_scores WHERE game_id=?2 AND NOT EXISTS (SELECT 1 FROM app_migrations WHERE migration_id='difficulty-leaderboards-v1')").bind(gameId+"-medium",gameId),
+        db.prepare("DELETE FROM game_scores WHERE game_id=?1 AND NOT EXISTS (SELECT 1 FROM app_migrations WHERE migration_id='difficulty-leaderboards-v1')").bind(gameId)
+      ]);
+      difficultyMigration.push(
+        db.prepare("INSERT OR IGNORE INTO game_scores (game_id,user_id,best_score,updated_at,hint_used) SELECT 'laser-logic-medium-no-hints',user_id,best_score,updated_at,hint_used FROM game_scores WHERE game_id='laser-logic-no-hints' AND NOT EXISTS (SELECT 1 FROM app_migrations WHERE migration_id='difficulty-leaderboards-v1')"),
+        db.prepare("DELETE FROM game_scores WHERE game_id='laser-logic-no-hints' AND NOT EXISTS (SELECT 1 FROM app_migrations WHERE migration_id='difficulty-leaderboards-v1')"),
+        db.prepare("INSERT OR IGNORE INTO game_scores (game_id,user_id,best_score,updated_at,hint_used) SELECT 'laser-logic-medium-hints',user_id,best_score,updated_at,hint_used FROM game_scores WHERE game_id='laser-logic-hints' AND NOT EXISTS (SELECT 1 FROM app_migrations WHERE migration_id='difficulty-leaderboards-v1')"),
+        db.prepare("DELETE FROM game_scores WHERE game_id='laser-logic-hints' AND NOT EXISTS (SELECT 1 FROM app_migrations WHERE migration_id='difficulty-leaderboards-v1')"),
+        db.prepare("INSERT OR IGNORE INTO app_migrations (migration_id,applied_at) VALUES ('difficulty-leaderboards-v1',?1)").bind(Math.floor(Date.now()/1000))
+      );
+      await db.batch(difficultyMigration);
+
       schemaReady = true;
     })();
   }
@@ -310,14 +325,14 @@ async function handleAuth(request, env, diagnostic) {
   if (path === "/api/leaderboards/batch" && request.method === "GET") {
     const requested = (url.searchParams.get("games") || "").split(",").filter(Boolean);
     const gameIds = [...new Set(requested)];
-    if (!gameIds.length || gameIds.length > 4 ||
+    if (!gameIds.length || gameIds.length > 6 ||
         gameIds.some(gameId => !/^[a-z0-9][a-z0-9-]{0,39}$/.test(gameId))) {
       return json({ ok: false, message: "Ungültige Spielauswahl." }, 400);
     }
     diagnostic.stage = "leaderboard_batch_fetch";
     const placeholders = gameIds.map((_, index) => "?" + (index + 1)).join(", ");
     const result = await db.prepare(
-      "SELECT game_scores.game_id, users.username, game_scores.best_score FROM game_scores JOIN users ON users.id = game_scores.user_id WHERE game_scores.game_id IN (" + placeholders + ") AND COALESCE(users.is_banned, 0) = 0 ORDER BY game_scores.game_id ASC, CASE WHEN game_scores.game_id IN ('memory-match','laser-logic','laser-logic-no-hints','laser-logic-hints') THEN game_scores.best_score END ASC, CASE WHEN game_scores.game_id NOT IN ('memory-match','laser-logic','laser-logic-no-hints','laser-logic-hints') THEN game_scores.best_score END DESC, game_scores.updated_at ASC, users.username_norm ASC"
+      "SELECT game_scores.game_id, users.username, game_scores.best_score FROM game_scores JOIN users ON users.id = game_scores.user_id WHERE game_scores.game_id IN (" + placeholders + ") AND COALESCE(users.is_banned, 0) = 0 ORDER BY game_scores.game_id ASC, CASE WHEN (game_scores.game_id IN ('memory-match','laser-logic','laser-logic-no-hints','laser-logic-hints') OR game_scores.game_id LIKE 'memory-match-%' OR game_scores.game_id LIKE 'laser-logic-%') THEN game_scores.best_score END ASC, CASE WHEN NOT (game_scores.game_id IN ('memory-match','laser-logic','laser-logic-no-hints','laser-logic-hints') OR game_scores.game_id LIKE 'memory-match-%' OR game_scores.game_id LIKE 'laser-logic-%') THEN game_scores.best_score END DESC, game_scores.updated_at ASC, users.username_norm ASC"
     ).bind(...gameIds).all();
     const leaderboards = Object.fromEntries(gameIds.map(gameId => [gameId, []]));
     for (const entry of result.results || []) {
@@ -336,7 +351,7 @@ async function handleAuth(request, env, diagnostic) {
     const gameId = leaderboardMatch[1];
     diagnostic.stage = "leaderboard_fetch";
     const result = await db.prepare(
-      "SELECT users.username, game_scores.best_score, game_scores.updated_at, game_scores.hint_used FROM game_scores JOIN users ON users.id = game_scores.user_id WHERE game_scores.game_id = ?1 AND COALESCE(users.is_banned, 0) = 0 ORDER BY CASE WHEN game_scores.game_id IN ('memory-match','laser-logic','laser-logic-no-hints','laser-logic-hints') THEN game_scores.best_score END ASC, CASE WHEN game_scores.game_id NOT IN ('memory-match','laser-logic','laser-logic-no-hints','laser-logic-hints') THEN game_scores.best_score END DESC, game_scores.updated_at ASC, users.username_norm ASC LIMIT 10"
+      "SELECT users.username, game_scores.best_score, game_scores.updated_at, game_scores.hint_used FROM game_scores JOIN users ON users.id = game_scores.user_id WHERE game_scores.game_id = ?1 AND COALESCE(users.is_banned, 0) = 0 ORDER BY CASE WHEN (game_scores.game_id IN ('memory-match','laser-logic','laser-logic-no-hints','laser-logic-hints') OR game_scores.game_id LIKE 'memory-match-%' OR game_scores.game_id LIKE 'laser-logic-%') THEN game_scores.best_score END ASC, CASE WHEN NOT (game_scores.game_id IN ('memory-match','laser-logic','laser-logic-no-hints','laser-logic-hints') OR game_scores.game_id LIKE 'memory-match-%' OR game_scores.game_id LIKE 'laser-logic-%') THEN game_scores.best_score END DESC, game_scores.updated_at ASC, users.username_norm ASC LIMIT 10"
     ).bind(gameId).all();
     const entries = (result.results || []).map((entry, index) => ({
       rank: index + 1,
@@ -365,10 +380,9 @@ async function handleAuth(request, env, diagnostic) {
     }
     const gameId = typeof body.gameId === "string" ? body.gameId : "";
     const score = body.score;
-    const hintUsed = gameId==="laser-logic"?body.hintUsed:gameId==="laser-logic-hints";
+    const hintUsed = gameId.startsWith("laser-logic-") && gameId.endsWith("-hints");
     if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(gameId) ||
-        !Number.isSafeInteger(score) || score < 0 || score > 1000000000 ||
-        (gameId==="laser-logic"&&typeof hintUsed!=="boolean")) {
+        !Number.isSafeInteger(score) || score < 0 || score > 1000000000) {
       return json({ ok: false, message: "Ungültiger Highscore." }, 400);
     }
 
@@ -376,22 +390,19 @@ async function handleAuth(request, env, diagnostic) {
     const previous = await db.prepare(
       "SELECT best_score, hint_used FROM game_scores WHERE game_id = ?1 AND user_id = ?2"
     ).bind(gameId, user.id).first();
-    const lowerIsBetter = ["memory-match","laser-logic","laser-logic-no-hints","laser-logic-hints"].includes(gameId);
-    const betterScore = !previous || (lowerIsBetter
-      ? score < previous.best_score
-      : score > previous.best_score);
-    const betterTieBreak = Boolean(previous && gameId === "laser-logic" &&
-      score === previous.best_score && hintUsed === false && Number(previous.hint_used) !== 0);
-    const improved = betterScore || betterTieBreak;
+    const lowerIsBetter = gameId==="memory-match" || gameId.startsWith("memory-match-") ||
+      gameId==="laser-logic" || gameId.startsWith("laser-logic-");
+    const betterScore = !previous || (lowerIsBetter ? score < previous.best_score : score > previous.best_score);
+    const improved = betterScore;
 
     diagnostic.stage = "leaderboard_submit_upsert";
     await db.prepare(
-      "INSERT INTO game_scores (game_id, user_id, best_score, updated_at, hint_used) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(game_id, user_id) DO UPDATE SET best_score = CASE WHEN (excluded.game_id IN ('memory-match','laser-logic','laser-logic-no-hints','laser-logic-hints') AND excluded.best_score < game_scores.best_score) OR (excluded.game_id NOT IN ('memory-match','laser-logic','laser-logic-no-hints','laser-logic-hints') AND excluded.best_score > game_scores.best_score) OR (excluded.game_id = 'laser-logic' AND excluded.best_score = game_scores.best_score AND excluded.hint_used = 0 AND game_scores.hint_used != 0) THEN excluded.best_score ELSE game_scores.best_score END, updated_at = CASE WHEN (excluded.game_id IN ('memory-match','laser-logic','laser-logic-no-hints','laser-logic-hints') AND excluded.best_score < game_scores.best_score) OR (excluded.game_id NOT IN ('memory-match','laser-logic','laser-logic-no-hints','laser-logic-hints') AND excluded.best_score > game_scores.best_score) OR (excluded.game_id = 'laser-logic' AND excluded.best_score = game_scores.best_score AND excluded.hint_used = 0 AND game_scores.hint_used != 0) THEN excluded.updated_at ELSE game_scores.updated_at END, hint_used = CASE WHEN (excluded.game_id IN ('memory-match','laser-logic','laser-logic-no-hints','laser-logic-hints') AND excluded.best_score < game_scores.best_score) OR (excluded.game_id NOT IN ('memory-match','laser-logic','laser-logic-no-hints','laser-logic-hints') AND excluded.best_score > game_scores.best_score) OR (excluded.game_id = 'laser-logic' AND excluded.best_score = game_scores.best_score AND excluded.hint_used = 0 AND game_scores.hint_used != 0) THEN excluded.hint_used ELSE game_scores.hint_used END"
-    ).bind(gameId, user.id, score, now, hintUsed?1:0).run();
+      "INSERT INTO game_scores (game_id, user_id, best_score, updated_at, hint_used) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(game_id, user_id) DO UPDATE SET best_score = CASE WHEN (?6 = 1 AND excluded.best_score < game_scores.best_score) OR (?6 = 0 AND excluded.best_score > game_scores.best_score) THEN excluded.best_score ELSE game_scores.best_score END, updated_at = CASE WHEN (?6 = 1 AND excluded.best_score < game_scores.best_score) OR (?6 = 0 AND excluded.best_score > game_scores.best_score) THEN excluded.updated_at ELSE game_scores.updated_at END, hint_used = CASE WHEN (?6 = 1 AND excluded.best_score < game_scores.best_score) OR (?6 = 0 AND excluded.best_score > game_scores.best_score) THEN excluded.hint_used ELSE game_scores.hint_used END"
+    ).bind(gameId, user.id, score, now, hintUsed?1:0, lowerIsBetter?1:0).run();
 
     diagnostic.stage = "leaderboard_submit_result";
     const leaderboard = await db.prepare(
-      "SELECT users.username, game_scores.best_score FROM game_scores JOIN users ON users.id = game_scores.user_id WHERE game_scores.game_id = ?1 AND COALESCE(users.is_banned, 0) = 0 ORDER BY CASE WHEN game_scores.game_id IN ('memory-match','laser-logic','laser-logic-no-hints','laser-logic-hints') THEN game_scores.best_score END ASC, CASE WHEN game_scores.game_id NOT IN ('memory-match','laser-logic','laser-logic-no-hints','laser-logic-hints') THEN game_scores.best_score END DESC, game_scores.updated_at ASC, users.username_norm ASC LIMIT 10"
+      "SELECT users.username, game_scores.best_score FROM game_scores JOIN users ON users.id = game_scores.user_id WHERE game_scores.game_id = ?1 AND COALESCE(users.is_banned, 0) = 0 ORDER BY CASE WHEN (game_scores.game_id IN ('memory-match','laser-logic','laser-logic-no-hints','laser-logic-hints') OR game_scores.game_id LIKE 'memory-match-%' OR game_scores.game_id LIKE 'laser-logic-%') THEN game_scores.best_score END ASC, CASE WHEN NOT (game_scores.game_id IN ('memory-match','laser-logic','laser-logic-no-hints','laser-logic-hints') OR game_scores.game_id LIKE 'memory-match-%' OR game_scores.game_id LIKE 'laser-logic-%') THEN game_scores.best_score END DESC, game_scores.updated_at ASC, users.username_norm ASC LIMIT 10"
     ).bind(gameId).all();
     const entries = (leaderboard.results || []).map((entry, index) => ({
       rank: index + 1,
