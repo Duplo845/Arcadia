@@ -318,11 +318,12 @@ async function handleAuth(request, env, diagnostic) {
     const lowerIsBetter = gameId === "memory-match";
     const improved = !previous || (lowerIsBetter
       ? score < previous.best_score
-      : score > previous.best_score);
+      : score > previous.best_score ||
+        (gameId==="laser-logic" && score===previous.best_score && hintUsed===false));
 
     diagnostic.stage = "leaderboard_submit_upsert";
     await db.prepare(
-      "INSERT INTO game_scores (game_id, user_id, best_score, updated_at, hint_used) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(game_id, user_id) DO UPDATE SET best_score = CASE WHEN (excluded.game_id = 'memory-match' AND excluded.best_score < game_scores.best_score) OR (excluded.game_id != 'memory-match' AND excluded.best_score > game_scores.best_score) THEN excluded.best_score ELSE game_scores.best_score END, updated_at = CASE WHEN (excluded.game_id = 'memory-match' AND excluded.best_score < game_scores.best_score) OR (excluded.game_id != 'memory-match' AND excluded.best_score > game_scores.best_score) THEN excluded.updated_at ELSE game_scores.updated_at END, hint_used = CASE WHEN (excluded.game_id = 'memory-match' AND excluded.best_score < game_scores.best_score) OR (excluded.game_id != 'memory-match' AND excluded.best_score > game_scores.best_score) THEN excluded.hint_used ELSE game_scores.hint_used END"
+      "INSERT INTO game_scores (game_id, user_id, best_score, updated_at, hint_used) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(game_id, user_id) DO UPDATE SET best_score = CASE WHEN (excluded.game_id = 'memory-match' AND excluded.best_score < game_scores.best_score) OR (excluded.game_id != 'memory-match' AND excluded.best_score > game_scores.best_score) OR (excluded.game_id = 'laser-logic' AND excluded.best_score = game_scores.best_score AND excluded.hint_used = 0 AND game_scores.hint_used != 0) THEN excluded.best_score ELSE game_scores.best_score END, updated_at = CASE WHEN (excluded.game_id = 'memory-match' AND excluded.best_score < game_scores.best_score) OR (excluded.game_id != 'memory-match' AND excluded.best_score > game_scores.best_score) OR (excluded.game_id = 'laser-logic' AND excluded.best_score = game_scores.best_score AND excluded.hint_used = 0 AND game_scores.hint_used != 0) THEN excluded.updated_at ELSE game_scores.updated_at END, hint_used = CASE WHEN (excluded.game_id = 'memory-match' AND excluded.best_score < game_scores.best_score) OR (excluded.game_id != 'memory-match' AND excluded.best_score > game_scores.best_score) OR (excluded.game_id = 'laser-logic' AND excluded.best_score = game_scores.best_score AND excluded.hint_used = 0 AND game_scores.hint_used != 0) THEN excluded.hint_used ELSE game_scores.hint_used END"
     ).bind(gameId, user.id, score, now, hintUsed?1:0).run();
 
     diagnostic.stage = "leaderboard_submit_result";
