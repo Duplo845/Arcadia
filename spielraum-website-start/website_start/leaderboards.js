@@ -61,7 +61,8 @@
       const score = document.createElement("strong");
       score.className = "leaderboard-score";
       const formattedScore = Number(entry.score).toLocaleString(language() === "de" ? "de-DE" : "en-US");
-      const movesBoard = ["memory-match", "laser-logic-no-hints", "laser-logic-hints"].includes(root.dataset.leaderboard);
+      const gameId=root.dataset.leaderboard;
+      const movesBoard = gameId.startsWith("memory-match-") || gameId.startsWith("laser-logic-") || ["memory-match","laser-logic-no-hints","laser-logic-hints"].includes(gameId);
       score.textContent = movesBoard
         ? formattedScore + (language() === "de" ? " Züge" : " moves")
         : formattedScore;
