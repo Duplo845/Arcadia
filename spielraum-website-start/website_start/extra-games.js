@@ -176,6 +176,7 @@
         ? {ready:"Ready",running:"Playing",paused:"Paused",over:"Game over"}
         : {ready:"Bereit",running:"Läuft",paused:"Pausiert",over:"Spiel vorbei"};
       this.stateNode.textContent=labels[value]||value;
+      this.updateLaserHintButton();
     }
 
     reset() {
@@ -793,6 +794,7 @@
     laserHint() {
       if(this.id!=="laser-logic"||this.state==="over")return;
       if(this.state==="ready")this.start();
+      if(this.data.hintsUsed>=5)return;
       const solution=this.solveLights();
       if(!solution||!solution.length)return;
       this.data.hintsUsed++;
