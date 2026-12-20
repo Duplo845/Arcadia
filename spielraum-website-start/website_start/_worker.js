@@ -180,7 +180,7 @@ async function currentUser(request, db) {
   ).bind(tokenHash, now).first();
 }
 
-async function handleAuth(request, env) {
+async function handleAuth(request, env, diagnostic) {
   if (!env.DB) return json({
     ok: false,
     code: "database_not_configured",
@@ -188,11 +188,13 @@ async function handleAuth(request, env) {
   }, 503);
 
   const db = env.DB;
+  diagnostic.stage = "database_schema";
   await ensureSchema(db);
   const url = new URL(request.url);
   const path = url.pathname;
 
   if (path === "/api/auth/health" && request.method === "GET") {
+    diagnostic.stage = "health_database_probe";
     const probe = await db.prepare("SELECT 1 AS connected").first();
     return json({
       ok: true,
@@ -206,6 +208,7 @@ async function handleAuth(request, env) {
   }
 
   if (path === "/api/auth/me" && request.method === "GET") {
+    diagnostic.stage = "session_lookup";
     const user = await currentUser(request, db);
     return user
       ? json({ ok: true, user: { username: user.username } })
@@ -213,10 +216,13 @@ async function handleAuth(request, env) {
   }
 
   if (path === "/api/auth/register" && request.method === "POST") {
+    diagnostic.stage = "register_rate_limit";
     if (!await rateLimit(db, request, "register", 8, 3600)) {
       return json({ ok: false, message: "Zu viele Registrierungen von diesem Anschluss. Bitte später erneut versuchen." }, 429);
     }
     let body;
+    diagnostic.stage = "register_parse_body";
+    diagnostic.stage = "login_parse_body";
     try { body = await parseBody(request); } catch {
       return json({ ok: false, message: "Ungültige Anfrage." }, 400);
     }
@@ -235,25 +241,30 @@ async function handleAuth(request, env) {
     const now = Math.floor(Date.now() / 1000);
     const recoveryCode = randomToken(24);
     const recoverySalt = randomToken(16);
+    diagnostic.stage = "register_recovery_hash";
     const recoveryHash = await deriveSecret(recoveryCode, recoverySalt);
     let passwordSalt = null;
     let passwordHash = null;
 
     if (password) {
       passwordSalt = randomToken(16);
+      diagnostic.stage = "register_password_hash";
       passwordHash = await deriveSecret(password, passwordSalt);
     }
 
     try {
+      diagnostic.stage = "register_insert_user";
       await db.prepare(
         "INSERT INTO users (id, username, username_norm, password_salt, password_hash, recovery_salt, recovery_hash, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)"
       ).bind(id, username, normalized, passwordSalt, passwordHash, recoverySalt, recoveryHash, now).run();
     } catch (error) {
+      diagnostic.stage = "register_duplicate_check";
       const existing = await db.prepare("SELECT id FROM users WHERE username_norm = ?1").bind(normalized).first();
       if (existing) return json({ ok: false, message: "Dieser Benutzername ist bereits vergeben." }, 409);
       throw error;
     }
 
+    diagnostic.stage = "register_create_session";
     const token = await createSession(db, id);
     return json({
       ok: true,
@@ -264,6 +275,7 @@ async function handleAuth(request, env) {
   }
 
   if (path === "/api/auth/login" && request.method === "POST") {
+    diagnostic.stage = "login_rate_limit";
     if (!await rateLimit(db, request, "login", 30, 900)) {
       return json({ ok: false, message: "Zu viele Anmeldeversuche. Bitte 15 Minuten warten." }, 429);
     }
@@ -278,12 +290,14 @@ async function handleAuth(request, env) {
       return json({ ok: false, message: "Benutzername oder Anmeldenachweis ist falsch." }, 401);
     }
 
+    diagnostic.stage = "login_user_lookup";
     const user = await db.prepare(
       "SELECT id, username, password_salt, password_hash, recovery_salt, recovery_hash FROM users WHERE username_norm = ?1"
     ).bind(username.toLowerCase()).first();
 
     let valid = false;
     if (user) {
+      diagnostic.stage = "login_verify_password";
       if (user.password_hash && user.password_salt) {
         const candidate = await deriveSecret(credential, user.password_salt);
         valid = constantTimeEqual(candidate, user.password_hash);
@@ -295,6 +309,7 @@ async function handleAuth(request, env) {
     }
 
     if (!valid) return json({ ok: false, message: "Benutzername oder Anmeldenachweis ist falsch." }, 401);
+    diagnostic.stage = "login_create_session";
     const token = await createSession(db, user.id);
     return json({ ok: true, user: { username: user.username } }, 200, {
       "Set-Cookie": sessionCookie(token)
@@ -302,6 +317,7 @@ async function handleAuth(request, env) {
   }
 
   if (path === "/api/auth/logout" && request.method === "POST") {
+    diagnostic.stage = "logout_session";
     const token = readCookie(request, SESSION_COOKIE);
     if (token && token.length <= 100) {
       const tokenHash = await sha256Hex(token);
@@ -317,13 +333,15 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/api/auth/")) {
+      const diagnostic = { stage: "request_dispatch" };
       try {
-        return await handleAuth(request, env);
+        return await handleAuth(request, env, diagnostic);
       } catch (error) {
         const reference = crypto.randomUUID();
-        // Keep internal diagnostics in Cloudflare Worker logs; never return SQL details to browsers.
+        // Keep internal diagnostics in Cloudflare Worker logs; expose only the safe stage label.
         console.error("Arcadia auth failure", {
           reference,
+          stage: diagnostic.stage,
           name: error && error.name ? error.name : "Error",
           message: error && error.message ? error.message : String(error),
           stack: error && error.stack ? error.stack : ""
@@ -332,7 +350,8 @@ export default {
           ok: false,
           code: "internal_error",
           reference,
-          message: "Der Kontodienst ist gerade nicht verfügbar. Fehler-ID: " + reference
+          stage: diagnostic.stage,
+          message: "Der Kontodienst ist gerade nicht verfügbar. Fehler-ID: " + reference + " (Schritt: " + diagnostic.stage + ")"
         }, 500);
       }
     }
