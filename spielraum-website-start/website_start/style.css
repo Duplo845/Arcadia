@@ -521,3 +521,41 @@ body.game-immersive {
 }
 .account-credential-toggle:hover { color: var(--text); }
 .account-credential-toggle[hidden] { display: none !important; }
+
+
+/* Shared per-game leaderboards */
+.leaderboard-panel {
+  width: min(100% - 32px, 680px);
+  margin: 20px auto 0;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+}
+.leaderboard-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.leaderboard-heading h3 { margin: 0; color: var(--text); font-size: 16px; letter-spacing: -.02em; }
+.leaderboard-panel ol {
+  display: grid;
+  gap: 7px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.leaderboard-row {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 39px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel-2);
+}
+.leaderboard-rank { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.leaderboard-username { min-width: 0; overflow-wrap: anywhere; color: var(--text); font-size: 13px; font-weight: 650; }
+.leaderboard-score { color: var(--accent); font-size: 13px; font-variant-numeric: tabular-nums; }
+.leaderboard-status { min-height: 16px; margin: 12px 0 0; color: var(--muted); font-size: 11px; }
+@media (max-width: 520px) {
+  .leaderboard-panel { width: min(100% - 20px, 680px); padding: 15px 13px; }
+}
