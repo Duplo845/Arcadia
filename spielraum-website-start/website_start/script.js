@@ -9,7 +9,7 @@ const translations = {
     "2048Description": "Kombiniere gleiche Zahlen und erreiche den Zielwert.",
     pongDescription: "Ein einfaches Duell mit Ball und zwei Schlägern.",
     roadDescription: "Überquere Straßen und Flüsse, weiche dem Verkehr aus und komm so weit wie möglich.",
-    fullscreen: "Vollbild", exitFullscreen: "Vollbild verlassen",
+    fullscreen: "Vollbild", exitFullscreen: "Vollbild verlassen", difficultyLabel: "Schwierigkeit",
     openGame: "Spiel öffnen", playRoad: "Spielen", roadNowPlaying: "ARCADIA ORIGINAL", roadClose: "Schließen ×", roadScoreLabel: "Punkte", roadBestLabel: "Rekord", roadStatusLabel: "Status", roadStart: "Starten", roadPause: "Pause", roadRestart: "Neu starten", roadControlsHint: "Steuerung: Pfeiltasten oder WASD. Auf dem Handy die Richtungstasten verwenden.", playSnake: "Snake spielen", nowPlaying: "JETZT SPIELEN", closeGame: "Schließen ×", scoreLabel: "Punkte", bestLabel: "Bestleistung", gameStatus: "Status", startGame: "Starten", pauseGame: "Pause", restartGame: "Neu starten", controlsHint: "Steuerung: Pfeiltasten oder WASD. Auf dem Handy die Richtungstasten verwenden.", statusReady: "Bereit", statusRunning: "Läuft", statusPaused: "Pausiert", statusOver: "Spiel vorbei", emptyState: "Keine passenden Einträge gefunden.",
     noteTitle: "Ein Ort für kurze Pausen.", noteCopy: "Die Sammlung wächst Schritt für Schritt. Weitere Spiele und Funktionen können später ergänzt werden.",
     footerText: "Mit Sorgfalt gestaltet.", count: n => `${n} Einträge`, coming: "Dieses Spiel bauen wir als Nächstes ein.",
@@ -25,7 +25,7 @@ const translations = {
     "2048Description": "Combine matching numbers and reach the target value.",
     pongDescription: "A simple duel with a ball and two paddles.",
     roadDescription: "Cross roads and rivers, dodge traffic and see how far you can get.",
-    fullscreen: "Fullscreen", exitFullscreen: "Exit fullscreen",
+    fullscreen: "Fullscreen", exitFullscreen: "Exit fullscreen", difficultyLabel: "Difficulty",
     openGame: "Open game", playRoad: "Play", roadNowPlaying: "AN ARCADIA ORIGINAL", roadClose: "Close ×", roadScoreLabel: "Score", roadBestLabel: "Best", roadStatusLabel: "Status", roadStart: "Start", roadPause: "Pause", roadRestart: "Restart", roadControlsHint: "Controls: Arrow keys or WASD. On mobile, use the direction buttons.", playSnake: "Play Snake", nowPlaying: "NOW PLAYING", closeGame: "Close ×", scoreLabel: "Score", bestLabel: "Best score", gameStatus: "Status", startGame: "Start", pauseGame: "Pause", restartGame: "Restart", controlsHint: "Controls: Arrow keys or WASD. On mobile, use the direction buttons.", statusReady: "Ready", statusRunning: "Playing", statusPaused: "Paused", statusOver: "Game over", emptyState: "No matching entries found.",
     noteTitle: "A place for short breaks.", noteCopy: "The collection will grow step by step. More games and features can be added later.",
     footerText: "Made with care.", count: n => `${n} entries`, coming: "We’ll add this game next.",
@@ -182,7 +182,7 @@ document.querySelectorAll("[data-open-game]").forEach(button => {
     section.scrollIntoView({ behavior: "smooth", block: "start" });
     drawSnake();
     if(window.ArcadiaScores){
-      window.ArcadiaScores.load(document.querySelector('[data-leaderboard="snake"]'));
+      window.ArcadiaScores.load(document.getElementById("snakeLeaderboards"));
       window.ArcadiaScores.refreshPersonalScores();
     }
   });
@@ -214,6 +214,8 @@ const directions = {
   up: { x: 0, y: -1 }, down: { x: 0, y: 1 },
   left: { x: -1, y: 0 }, right: { x: 1, y: 0 }
 };
+let snakeDifficulty = "medium";
+const snakeBestKey = () => "arcadia-best-snake-"+snakeDifficulty;
 let snake = [];
 let snakeDirection = directions.right;
 let nextSnakeDirection = directions.right;
@@ -223,7 +225,7 @@ let snakeBest = 0;
 let snakeState = "ready";
 let snakeTimer = null;
 
-try { snakeBest = Number(localStorage.getItem("arcadia-snake-best-v2") || 0); } catch (_) {}
+try { snakeBest = Number(localStorage.getItem(snakeBestKey()) || 0); } catch (_) {}
 
 function tr(key) { return translations[language][key]; }
 function renderSnakeStatus() {
@@ -241,10 +243,28 @@ function resetSnake() {
   snakeDirection = directions.right;
   nextSnakeDirection = directions.right;
   snakeScore = 0;
+  try { snakeBest = Number(localStorage.getItem(snakeBestKey()) || 0); } catch (_) {}
   placeSnakeFood();
   snakeState = "ready";
   renderSnakeStatus();
   drawSnake();
+}
+function applySnakePersonalScores(scores) {
+  if(!scores || typeof scores!=="object")return;
+  snakeBest=Number(scores["snake-"+snakeDifficulty])||0;
+  try { if(snakeBest>0)localStorage.setItem(snakeBestKey(),String(snakeBest)); else localStorage.removeItem(snakeBestKey()); } catch (_) {}
+  renderSnakeStatus();
+}
+function setSnakeDifficulty(level) {
+  if(!["easy","medium","hard"].includes(level)||level===snakeDifficulty)return;
+  stopSnakeTimer();snakeDifficulty=level;
+  document.querySelectorAll("[data-snake-difficulty]").forEach(button=>{
+    const active=button.dataset.snakeDifficulty===level;
+    button.classList.toggle("active",active);button.setAttribute("aria-pressed",String(active));
+  });
+  resetSnake();
+  const scores=window.ArcadiaScores&&window.ArcadiaScores.getPersonalScores();
+  if(scores)applySnakePersonalScores(scores);
 }
 function placeSnakeFood() {
   do {
@@ -299,7 +319,7 @@ function startSnake() {
   renderSnakeStatus();
   drawSnake();
   stopSnakeTimer();
-  snakeTimer = window.setInterval(stepSnake, 115);
+  snakeTimer = window.setInterval(stepSnake, snakeDifficulty==="easy"?145:snakeDifficulty==="hard"?85:115);
 }
 function pauseSnake() {
   if (snakeState !== "running") return;
@@ -312,7 +332,7 @@ function endSnake() {
   stopSnakeTimer();
   snakeState = "over";
   if (snakeScore > 0 && window.ArcadiaScores) {
-    window.ArcadiaScores.submit("snake", snakeScore);
+    window.ArcadiaScores.submit("snake-"+snakeDifficulty, snakeScore);
   }
   renderSnakeStatus();
   drawSnake();
@@ -344,7 +364,7 @@ function stepSnake() {
     snakeScore += 1;
     if (snakeScore > snakeBest) {
       snakeBest = snakeScore;
-      try { localStorage.setItem("arcadia-snake-best-v2", String(snakeBest)); } catch (_) {}
+      try { localStorage.setItem(snakeBestKey(), String(snakeBest)); } catch (_) {}
     }
     placeSnakeFood();
     renderSnakeStatus();
@@ -353,6 +373,8 @@ function stepSnake() {
   }
   drawSnake();
 }
+document.querySelectorAll("[data-snake-difficulty]").forEach(button=>button.addEventListener("click",()=>setSnakeDifficulty(button.dataset.snakeDifficulty)));
+window.addEventListener("arcadia:personal-scores-updated",event=>applySnakePersonalScores(event.detail&&event.detail.scores));
 document.getElementById("snakeStart").addEventListener("click", startSnake);
 document.getElementById("snakePause").addEventListener("click", pauseSnake);
 document.getElementById("snakeRestart").addEventListener("click", () => { resetSnake(); startSnake(); });
@@ -395,6 +417,8 @@ setLanguage("de");
   let furthest = 0;
   let score = 0;
   let best = 0;
+  let roadDifficulty = "medium";
+  const roadBestKey = () => "arcadia-best-road-hopper-"+roadDifficulty;
   let state = "ready";
   let frame = 0;
   let lastTime = 0;
@@ -409,7 +433,7 @@ setLanguage("de");
   let audioContext = null;
   let soundEnabled = true;
 
-  try { best = Number(localStorage.getItem("arcadia-roadhopper-best") || 0); } catch (_) {}
+  try { best = Number(localStorage.getItem(roadBestKey()) || (roadDifficulty==="medium"?localStorage.getItem("arcadia-roadhopper-best"):0) || 0); } catch (_) {}
 
   const text = {
     de: { ready: "Bereit", running: "Läuft", paused: "Pausiert", dying: "Autsch!", over: "Spiel vorbei", start: "Starten", resume: "Weiter", score: "Punkte", best: "Rekord", startHint: "Drücke Starten zum Spielen", overHint: "Noch einmal versuchen?" },
@@ -522,17 +546,21 @@ setLanguage("de");
     let type = "grass";
     if (depth >= 3) {
       const roll = Math.random();
+      const grassChance=roadDifficulty==="easy"?.33:roadDifficulty==="hard"?.15:.23;
+      const roadChance=roadDifficulty==="easy"?.65:roadDifficulty==="hard"?.68:.67;
       if (previous.type === "water" && previousTwo.type === "water") type = "grass";
-      else if (roll < 0.23) type = "grass";
-      else if (roll < 0.67) type = "road";
+      else if (roll < grassChance) type = "grass";
+      else if (roll < roadChance) type = "road";
       else type = "water";
-      if (previous.type === "road" && previousTwo.type === "road" && Math.random() < 0.55) type = "grass";
+      const escapeChance=roadDifficulty==="easy"?.78:roadDifficulty==="hard"?.35:.55;
+      if (previous.type === "road" && previousTwo.type === "road" && Math.random() < escapeChance) type = "grass";
     }
     const direction = depth % 2 === 0 ? 1 : -1;
-    const difficulty = Math.min(0.45, Math.floor(depth / 14) * 0.07);
-    const lane = { depth, type, direction, speed: type === "water" ? 0.38 + Math.random() * 0.15 + difficulty : 0.66 + Math.random() * 0.42 + difficulty, objects: [] };
+    const depthDifficulty = Math.min(0.45, Math.floor(depth / 14) * 0.07);
+    const speedMultiplier=roadDifficulty==="easy"?.82:roadDifficulty==="hard"?1.24:1;
+    const lane = { depth, type, direction, speed: (type === "water" ? 0.38 + Math.random() * 0.15 + depthDifficulty : 0.66 + Math.random() * 0.42 + depthDifficulty)*speedMultiplier, objects: [] };
     if (type === "road") {
-      const count = Math.random() < 0.55 ? 2 : 3;
+      const count = Math.random() < (roadDifficulty==="easy"?.76:roadDifficulty==="hard"?.32:.55) ? 2 : 3;
       for (let i = 0; i < count; i++) {
         const length = Math.random() < 0.35 ? 1.65 : 1.2;
         lane.objects.push({ x: i * (COLS / count) + Math.random() * 1.2, length, color: ROAD_COLORS[Math.floor(Math.random() * ROAD_COLORS.length)] });
@@ -579,6 +607,7 @@ setLanguage("de");
 
   function reset() {
     lanes = new Map();
+    try { best=Number(localStorage.getItem(roadBestKey()) || (roadDifficulty==="medium"?localStorage.getItem("arcadia-roadhopper-best"):0) || 0); } catch (_) {}
     playerX = 6;
     playerDepth = 0;
     furthest = 0;
@@ -974,7 +1003,7 @@ setLanguage("de");
     const now = performance.now();
     // Quick hop cadence: accept a new move roughly every 100 ms.
     // A new hop can begin before the previous short animation fully ends.
-    if (now - lastMove < 100) return;
+    if (now - lastMove < (roadDifficulty==="easy"?85:roadDifficulty==="hard"?115:100)) return;
 
     const currentVisual = playerVisual();
     const oldX = playerX;
@@ -1005,7 +1034,7 @@ setLanguage("de");
       score = furthest;
       if (score > best) {
         best = score;
-        try { localStorage.setItem("arcadia-roadhopper-best", String(best)); } catch (_) {}
+        try { localStorage.setItem(roadBestKey(), String(best)); } catch (_) {}
       }
       updateStatus();
     }
@@ -1020,7 +1049,7 @@ setLanguage("de");
       if (deathAnimation && (performance.now() - deathAnimation.started) >= deathAnimation.duration) {
         state = "over";
         if (score > 0 && window.ArcadiaScores) {
-          window.ArcadiaScores.submit("road-hopper", score);
+          window.ArcadiaScores.submit("road-hopper-"+roadDifficulty, score);
         }
         updateStatus();
       }
@@ -1102,7 +1131,7 @@ setLanguage("de");
       section.scrollIntoView({ behavior: "smooth", block: "start" });
       draw();
       if(window.ArcadiaScores){
-        window.ArcadiaScores.load(document.querySelector('[data-leaderboard="road-hopper"]'));
+        window.ArcadiaScores.load(document.getElementById("roadLeaderboards"));
         window.ArcadiaScores.refreshPersonalScores();
       }
     });
@@ -1112,6 +1141,23 @@ setLanguage("de");
     window.arcadiaStopRoad();
     await exitRoadFullscreen();
     document.getElementById("roadGame").hidden = true;
+  });
+  function setRoadDifficulty(level) {
+    if(!["easy","medium","hard"].includes(level)||level===roadDifficulty)return;
+    if(state==="running")pause();
+    roadDifficulty=level;
+    document.querySelectorAll("[data-road-difficulty]").forEach(button=>{
+      const active=button.dataset.roadDifficulty===level;
+      button.classList.toggle("active",active);button.setAttribute("aria-pressed",String(active));
+    });
+    reset();
+  }
+  document.querySelectorAll("[data-road-difficulty]").forEach(button=>button.addEventListener("click",()=>setRoadDifficulty(button.dataset.roadDifficulty)));
+  window.addEventListener("arcadia:personal-scores-updated",event=>{
+    const scores=event.detail&&event.detail.scores;if(!scores||typeof scores!=="object")return;
+    best=Number(scores["road-hopper-"+roadDifficulty])||0;
+    try{if(best>0)localStorage.setItem(roadBestKey(),String(best));else localStorage.removeItem(roadBestKey());}catch(_){}
+    updateStatus();
   });
   document.getElementById("roadStart").addEventListener("click", start);
   document.getElementById("roadPause").addEventListener("click", pause);
