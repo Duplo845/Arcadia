@@ -191,7 +191,9 @@
       "neon-dash": "Neon Dash",
       "orbit-guard": "Orbit Guard",
       "reaction-rush": "Reaction Rush",
-      "laser-logic": "Laser Logic"
+      "laser-logic": "Laser Logic",
+      "laser-logic-no-hints": "Laser Logic – Ohne Hinweise",
+      "laser-logic-hints": "Laser Logic – Mit Hinweisen"
     };
     return labels[gameId] || gameId;
   }
@@ -229,7 +231,7 @@
       const meta = document.createElement("p");
       meta.className = "account-meta";
       meta.textContent = gameLabel(score.gameId) + " · " +
-        (score.gameId === "memory-match" || score.gameId === "laser-logic" ? "Züge: " : "Highscore: ") +
+        (score.gameId === "memory-match" || score.gameId === "laser-logic" || score.gameId === "laser-logic-no-hints" || score.gameId === "laser-logic-hints" ? "Züge: " : "Highscore: ") +
         Number(score.score).toLocaleString("de-DE");
       const date = document.createElement("p");
       date.className = "account-meta";
