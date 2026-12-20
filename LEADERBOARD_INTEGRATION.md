@@ -63,3 +63,8 @@ window.ArcadiaScores.mount(gameContainer);
 ## Current limitations
 
 The browser submits the completed score to the API, which validates its format, range, user session, and submission rate. Because the game itself runs in the browser, a determined player could still alter client-side game state or submit a fabricated score. A fully cheat-resistant competitive leaderboard would require server-authoritative game simulation or replay verification.
+
+
+## Games ranked by fewest moves
+
+Memory Match and Laser Logic store the number of moves and rank the lowest result first. Other games use higher-is-better scoring by default.
