@@ -260,6 +260,7 @@
         }
         setNotice("");
         updateLanguage();
+        if(window.ArcadiaScores)window.ArcadiaScores.setPersonalScores({});
       } else {
         let data;
         if (loginCredentialMode === "password") {
@@ -280,6 +281,7 @@
         usernameInput.value = "";
         setNotice("");
         updateLanguage();
+        if(window.ArcadiaScores)window.ArcadiaScores.refreshPersonalScores(true);
       }
     } catch (error) {
       lastApiError = error.message === "CRYPTO_UNAVAILABLE" ? t("cryptoError") :
@@ -298,6 +300,7 @@
       const data = await requestJson("/api/auth/me");
       currentAccount = data.user || null;
       lastApiError = "";
+      if(window.ArcadiaScores)window.ArcadiaScores.setPersonalScores(data.user?(data.scores||{}):null);
     } catch (error) {
       currentAccount = null;
       lastApiError = error.message || t("serverUnavailable");
@@ -310,6 +313,7 @@
     try {
       await requestJson("/api/auth/logout", {});
       currentAccount = null;
+      if(window.ArcadiaScores)window.ArcadiaScores.setPersonalScores(null);
       freshRecoveryCode = false;
       recoveryCodeElement.textContent = "";
       setNotice("");
