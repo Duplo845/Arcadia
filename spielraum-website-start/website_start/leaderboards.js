@@ -18,12 +18,27 @@
     }
   };
 
+  const LEADERBOARD_CACHE_MS = 30000;
+  const PERSONAL_REFRESH_MS = 120000;
+  const loadedAt = new WeakMap();
+  const inFlight = new WeakMap();
+  let personalScores = null;
+  let personalScoresRequest = null;
+  let lastPersonalScoresFetchAt = 0;
+
   const language = () => document.documentElement.lang === "en" ? "en" : "de";
   const label = key => labels[language()][key];
 
   function setStatus(root, message) {
     const status = root.querySelector("[data-leaderboard-status]");
     if (status) status.textContent = message || "";
+  }
+
+  function collectRoots(root = document) {
+    const roots = [];
+    if (root instanceof Element && root.matches("[data-leaderboard]")) roots.push(root);
+    if (root.querySelectorAll) roots.push(...root.querySelectorAll("[data-leaderboard]"));
+    return [...new Set(roots)];
   }
 
   function renderEntries(root, entries) {
@@ -45,8 +60,9 @@
 
       const score = document.createElement("strong");
       score.className = "leaderboard-score";
-      const formattedScore=Number(entry.score).toLocaleString(language() === "de" ? "de-DE" : "en-US");
-      score.textContent = root.dataset.leaderboard === "memory-match" || root.dataset.leaderboard === "laser-logic-no-hints" || root.dataset.leaderboard === "laser-logic-hints"
+      const formattedScore = Number(entry.score).toLocaleString(language() === "de" ? "de-DE" : "en-US");
+      const movesBoard = ["memory-match", "laser-logic-no-hints", "laser-logic-hints"].includes(root.dataset.leaderboard);
+      score.textContent = movesBoard
         ? formattedScore + (language() === "de" ? " Züge" : " moves")
         : formattedScore;
 
@@ -55,50 +71,103 @@
     }
   }
 
-  async function refresh(root) {
-    const gameId = root && root.dataset ? root.dataset.leaderboard : "";
-    if (!gameId || !/^[a-z0-9][a-z0-9-]{0,39}$/.test(gameId)) return;
-    setStatus(root, label("loading"));
-
-    try {
-      const response = await fetch("/api/leaderboards/" + encodeURIComponent(gameId), {
-        method: "GET",
-        credentials: "same-origin",
-        cache: "no-store",
-        headers: { "Accept": "application/json" }
-      });
-      const data = await response.json();
-      if (!response.ok || data.ok !== true) throw new Error("LEADERBOARD_REQUEST_FAILED");
-      const entries = Array.isArray(data.entries) ? data.entries : [];
+  async function fetchBoards(roots) {
+    const ids = roots.map(root => root.dataset.leaderboard);
+    const url = "/api/leaderboards?games=" + encodeURIComponent(ids.join(","));
+    const response = await fetch(url, {
+      method: "GET",
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: { "Accept": "application/json" }
+    });
+    const data = await response.json();
+    if (!response.ok || data.ok !== true || !data.leaderboards) {
+      throw new Error("LEADERBOARD_REQUEST_FAILED");
+    }
+    for (const root of roots) {
+      const entries = data.leaderboards[root.dataset.leaderboard];
+      if (!Array.isArray(entries)) throw new Error("LEADERBOARD_RESPONSE_INVALID");
       renderEntries(root, entries);
       setStatus(root, entries.length ? "" : label("empty"));
-    } catch (_) {
-      setStatus(root, label("error"));
+      loadedAt.set(root, Date.now());
     }
   }
 
-  let personalScores = null;
-  let personalScoresRequest = null;
+  async function load(root = document, options = {}) {
+    const force = options.force === true;
+    const roots = collectRoots(root);
+    if (!roots.length) return;
 
-  async function refreshPersonalScores() {
+    const pending = roots.map(element => inFlight.get(element)).filter(Boolean);
+    const now = Date.now();
+    const eligible = roots.filter(element =>
+      !inFlight.get(element) &&
+      (force || now - (loadedAt.get(element) || 0) >= LEADERBOARD_CACHE_MS)
+    );
+
+    if (!eligible.length) {
+      if (pending.length) await Promise.allSettled([...new Set(pending)]);
+      return;
+    }
+
+    eligible.forEach(element => setStatus(element, label("loading")));
+    const request = fetchBoards(eligible)
+      .catch(() => {
+        eligible.forEach(element => setStatus(element, label("error")));
+      })
+      .finally(() => {
+        for (const element of eligible) {
+          if (inFlight.get(element) === request) inFlight.delete(element);
+        }
+      });
+    eligible.forEach(element => inFlight.set(element, request));
+    await Promise.allSettled([...new Set([...pending, request])]);
+  }
+
+  function mount(root = document) {
+    // Register panels without fetching anything. Data is loaded only when a game opens.
+    return collectRoots(root);
+  }
+
+  function dispatchPersonalScores() {
+    if (!personalScores) return;
+    window.dispatchEvent(new CustomEvent("arcadia:personal-scores-updated", {
+      detail: { scores: personalScores }
+    }));
+  }
+
+  function setPersonalScores(scores) {
+    personalScores = scores && typeof scores === "object" ? { ...scores } : null;
+    lastPersonalScoresFetchAt = Date.now();
+    dispatchPersonalScores();
+  }
+
+  function applySubmittedPersonalScore(gameId, bestScore) {
+    if (!Number.isSafeInteger(Number(bestScore))) return;
+    if (!personalScores) personalScores = {};
+    personalScores[gameId] = Number(bestScore);
+    lastPersonalScoresFetchAt = Date.now();
+    dispatchPersonalScores();
+  }
+
+  async function refreshPersonalScores(force = false) {
     if (personalScoresRequest) return personalScoresRequest;
+    if (!force && personalScores === null) return null;
+    const now = Date.now();
+    if (!force && now - lastPersonalScoresFetchAt < PERSONAL_REFRESH_MS) return personalScores;
+    lastPersonalScoresFetchAt = now;
+
     personalScoresRequest = (async () => {
       try {
-        const response = await fetch("/api/leaderboards/personal", {
+        const response = await fetch("/api/auth/me", {
           method: "GET",
           credentials: "same-origin",
           cache: "no-store",
           headers: { "Accept": "application/json" }
         });
-        if (response.status === 401) return null;
         const data = await response.json();
-        if (!response.ok || data.ok !== true || !data.scores || typeof data.scores !== "object") {
-          throw new Error("PERSONAL_SCORES_REQUEST_FAILED");
-        }
-        personalScores = data.scores;
-        window.dispatchEvent(new CustomEvent("arcadia:personal-scores-updated", {
-          detail: { scores: personalScores }
-        }));
+        if (!response.ok || data.ok !== true) throw new Error("PERSONAL_SCORES_REQUEST_FAILED");
+        setPersonalScores(data.user ? (data.scores || {}) : null);
         return personalScores;
       } catch (_) {
         return null;
@@ -109,19 +178,7 @@
     return personalScoresRequest;
   }
 
-  function mount(root = document) {
-    const roots = [];
-    if (root instanceof Element && root.matches("[data-leaderboard]")) roots.push(root);
-    if (root.querySelectorAll) roots.push(...root.querySelectorAll("[data-leaderboard]"));
-
-    roots.forEach(element => {
-      if (element.dataset.leaderboardMounted === "true") return;
-      element.dataset.leaderboardMounted = "true";
-      refresh(element);
-    });
-  }
-
-  async function submit(gameId, score, metadata = {}) {
+  async function submit(gameId, score) {
     if (typeof gameId !== "string" ||
         !/^[a-z0-9][a-z0-9-]{0,39}$/.test(gameId) ||
         !Number.isSafeInteger(score) || score < 0 || score > 1000000000) {
@@ -129,7 +186,6 @@
     }
 
     try {
-      const payload={gameId,score};
       const response = await fetch("/api/leaderboards/submit", {
         method: "POST",
         credentials: "same-origin",
@@ -138,24 +194,31 @@
           "Accept": "application/json",
           "Content-Type": "application/json"
         },
-        body: JSON.stringify(payload)
+        body: JSON.stringify({ gameId, score })
       });
       let data = {};
       try { data = await response.json(); } catch (_) {}
       if (!response.ok || data.ok !== true) {
         const message = data.message || label("error");
-        document.querySelectorAll("[data-leaderboard]").forEach(root => {
+        collectRoots(document).forEach(root => {
           if (root.dataset.leaderboard === gameId) setStatus(root, message);
         });
         return { ok: false, message };
       }
 
-      const roots = [...document.querySelectorAll("[data-leaderboard]")];
-      await Promise.all(roots.filter(root => root.dataset.leaderboard === gameId).map(refresh));
-      refreshPersonalScores();
+      if (Array.isArray(data.entries)) {
+        collectRoots(document).filter(root => root.dataset.leaderboard === gameId).forEach(root => {
+          renderEntries(root, data.entries);
+          setStatus(root, "");
+          loadedAt.set(root, Date.now());
+        });
+      } else {
+        await load(document, { force: true });
+      }
+      applySubmittedPersonalScore(gameId, data.bestScore);
       return data;
     } catch (_) {
-      document.querySelectorAll("[data-leaderboard]").forEach(root => {
+      collectRoots(document).forEach(root => {
         if (root.dataset.leaderboard === gameId) setStatus(root, label("error"));
       });
       return { ok: false, message: label("error") };
@@ -164,16 +227,17 @@
 
   window.ArcadiaScores = Object.freeze({
     submit,
-    refreshAll: () => mount(),
+    refreshAll: () => load(document, { force: true }),
     mount,
+    load,
     refreshPersonalScores,
+    setPersonalScores,
     getPersonalScores: () => personalScores
   });
+
   mount();
-  refreshPersonalScores();
-  window.addEventListener("focus", refreshPersonalScores);
+  window.addEventListener("focus", () => refreshPersonalScores());
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) refreshPersonalScores();
   });
-  window.setInterval(refreshPersonalScores, 60000);
 })();
