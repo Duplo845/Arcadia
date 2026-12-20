@@ -44,7 +44,7 @@
       recoveryDescription: "Speichere diesen Code sicher. Er wird nur bei der Kontoerstellung angezeigt. Du brauchst ihn, wenn du kein Passwort festgelegt hast oder dein Passwort vergisst.",
       copyCode: "Code kopieren", copied: "Wiederherstellungscode kopiert.",
       invalidName: "Der Benutzername muss 3–20 Zeichen lang sein und darf nur Buchstaben, Zahlen, _ oder - enthalten.",
-      shortPassword: "Das Passwort muss 8–128 Zeichen lang sein.",
+      shortPassword: "Das Passwort muss 3–128 Zeichen lang sein.",
       emptyCredential: "Bitte gib dein Passwort oder deinen Wiederherstellungscode ein.",
       serverUnavailable: "Der Kontodienst ist gerade nicht erreichbar. Bitte später erneut versuchen.",
       databaseMissing: "Die Kontodatenbank ist noch nicht mit dem Arcadia-Server verbunden.",
@@ -75,7 +75,7 @@
       recoveryDescription: "Save this code somewhere safe. It is shown only when you create the account. You need it if you do not set a password or forget your password.",
       copyCode: "Copy code", copied: "Recovery code copied.",
       invalidName: "Username must be 3–20 characters and may contain only letters, numbers, _ or -.",
-      shortPassword: "Password must be 8–128 characters.",
+      shortPassword: "Password must be 3–128 characters.",
       emptyCredential: "Enter your password or recovery code.",
       serverUnavailable: "The account service is currently unavailable. Please try again later.",
       databaseMissing: "The account database is not connected to the Arcadia server yet.",
@@ -225,7 +225,7 @@
       setNotice(t("emptyCredential"));
       return;
     }
-    if (mode === "register" && credential && (credential.length < 8 || credential.length > 128)) {
+    if (mode === "register" && credential && (credential.length < 3 || credential.length > 128)) {
       setNotice(t("shortPassword"));
       return;
     }
