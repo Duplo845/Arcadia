@@ -46,26 +46,11 @@
       const score = document.createElement("strong");
       score.className = "leaderboard-score";
       const formattedScore=Number(entry.score).toLocaleString(language() === "de" ? "de-DE" : "en-US");
-      score.textContent = root.dataset.leaderboard === "memory-match"
+      score.textContent = root.dataset.leaderboard === "memory-match" || root.dataset.leaderboard === "laser-logic"
         ? formattedScore + (language() === "de" ? " Züge" : " moves")
         : formattedScore;
 
-      if(root.dataset.leaderboard==="laser-logic") {
-        const player=document.createElement("div");
-        player.className="leaderboard-player";
-        player.append(username);
-        const hintStatus=document.createElement("span");
-        hintStatus.className="leaderboard-hint-status";
-        hintStatus.textContent=entry.hintUsed===true
-          ? (language()==="de"?"Hinweise benutzt":"Hints used")
-          : entry.hintUsed===false
-            ? (language()==="de"?"Ohne Hinweise":"No hints")
-            : (language()==="de"?"Status unbekannt":"Status unknown");
-        player.append(hintStatus);
-        row.append(rank, player, score);
-      } else {
-        row.append(rank, username, score);
-      }
+      row.append(rank, username, score);
       list.append(row);
     }
   }
