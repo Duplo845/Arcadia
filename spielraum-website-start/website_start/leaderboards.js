@@ -45,7 +45,10 @@
 
       const score = document.createElement("strong");
       score.className = "leaderboard-score";
-      score.textContent = Number(entry.score).toLocaleString(language() === "de" ? "de-DE" : "en-US");
+      const formattedScore=Number(entry.score).toLocaleString(language() === "de" ? "de-DE" : "en-US");
+      score.textContent = root.dataset.leaderboard === "memory-match"
+        ? formattedScore + (language() === "de" ? " Züge" : " moves")
+        : formattedScore;
 
       row.append(rank, username, score);
       list.append(row);
