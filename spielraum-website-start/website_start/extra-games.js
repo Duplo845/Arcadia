@@ -331,11 +331,11 @@
       if(this.id==="memory-match"){const symbols=["◆","●","▲","✦","☾","✿","⬟","♥","♣","☀"],n=easy?6:hard?10:8;d.deck=symbols.slice(0,n).flatMap(x=>[x,x]);for(let i=d.deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d.deck[i],d.deck[j]]=[d.deck[j],d.deck[i]];}}
       if(this.id==="minesweeper"){d.cols=easy?8:hard?12:10;d.rows=8;d.mines=easy?9:hard?20:12;d.tiles=Array.from({length:d.cols*d.rows},()=>({mine:false,n:0,open:false,flag:false}));d.offsetX=(W-d.cols*50)/2;d.offsetY=(H-d.rows*42)/2;d.first=true;d.flags=0;d.revealed=0;d.lost=false;d.explodedIndex=-1;}
       if(this.id==="simon-sequence"){d.maxLength=easy?12:hard?24:18;d.activeDuration=easy?.58:hard?.34:.46;d.betweenDuration=easy?.24:hard?.12:.18;}
-      if(this.id==="mole-mania"){d.switchMin=easy?.62:hard?.2:.38;d.switchMax=easy?1.05:hard?.42:.8;d.hitDelay=easy?.32:hard?.12:.22;}
+      if(this.id==="mole-mania"){d.switchMin=easy?.62:hard?.2:.38;d.switchMax=easy?1.05:hard?.42:.8;d.hitDelay=easy?.32:hard?.12:.22;d.switchTimer=rand(d.switchMin,d.switchMax);}
       if(this.id==="bubble-burst"){const n=easy?10:hard?20:14;d.bubbles=Array.from({length:n},()=>this.newBubble());}
       if(this.id==="tower-stack"){const w=easy?340:hard?245:300;d.blocks=[{x:(W-w)/2,y:420,w}];d.moving={x:0,y:390,w};d.speed=easy?125:hard?205:155;d.speedIncrement=easy?9:hard?19:13;}
-      if(this.id==="neon-dash"){d.spawnMin=easy?1.35:hard?.76:1.05;d.spawnMax=easy?1.85:hard?1.12:1.5;d.speedMultiplier=easy?.82:hard?1.25:1;d.obstacleHeightMin=easy?24:hard?42:30;d.obstacleHeightMax=easy?46:hard?72:58;}
-      if(this.id==="orbit-guard"){d.spawnMin=easy?1.15:hard?.55:.82;d.spawnMax=easy?1.55:hard?.82:1.12;d.hazardSpeedMin=easy?60:hard?105:78;d.hazardSpeedMax=easy?82:hard?138:100;}
+      if(this.id==="neon-dash"){d.spawnMin=easy?1.35:hard?.76:1.05;d.spawnMax=easy?1.85:hard?1.12:1.5;d.spawn=rand(d.spawnMin,d.spawnMax);d.speedMultiplier=easy?.82:hard?1.25:1;d.obstacleHeightMin=easy?24:hard?42:30;d.obstacleHeightMax=easy?46:hard?72:58;}
+      if(this.id==="orbit-guard"){d.spawnMin=easy?1.15:hard?.55:.82;d.spawnMax=easy?1.55:hard?.82:1.12;d.spawn=rand(d.spawnMin,d.spawnMax);d.hazardSpeedMin=easy?60:hard?105:78;d.hazardSpeedMax=easy?82:hard?138:100;}
       if(this.id==="reaction-rush"){d.rounds=easy?3:hard?8:5;d.delayMin=easy?1.8:hard?.8:1.3;d.delayMax=easy?3.5:hard?2.1:3.1;d.delay=rand(d.delayMin,d.delayMax);}
     }
 
