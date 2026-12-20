@@ -90,6 +90,18 @@ async function ensureSchema(db) {
         ).bind(Math.floor(Date.now() / 1000))
       ]);
 
+      // Split known Laser Logic records into separate no-hint and hint-used leaderboards.
+      // Entries with unknown hint status are intentionally not assigned to either group.
+      await db.batch([
+        db.prepare(
+          "INSERT OR IGNORE INTO game_scores (game_id, user_id, best_score, updated_at, hint_used) SELECT CASE WHEN hint_used = 1 THEN 'laser-logic-hints' ELSE 'laser-logic-no-hints' END, user_id, best_score, updated_at, hint_used FROM game_scores WHERE game_id = 'laser-logic' AND hint_used IN (0, 1)"
+        ),
+        db.prepare("DELETE FROM game_scores WHERE game_id = 'laser-logic'"),
+        db.prepare(
+          "INSERT OR IGNORE INTO app_migrations (migration_id, applied_at) VALUES ('laser-logic-hint-leaderboards-v1', ?1)"
+        ).bind(Math.floor(Date.now() / 1000))
+      ]);
+
       // Add moderation columns to databases created before the admin panel existed.
       const userInfo = await db.prepare("PRAGMA table_info(users)").all();
       const columns = new Set((userInfo.results || []).map(column => column.name));
@@ -285,7 +297,7 @@ async function handleAuth(request, env, diagnostic) {
     const gameId = leaderboardMatch[1];
     diagnostic.stage = "leaderboard_fetch";
     const result = await db.prepare(
-      "SELECT users.username, game_scores.best_score, game_scores.updated_at, game_scores.hint_used FROM game_scores JOIN users ON users.id = game_scores.user_id WHERE game_scores.game_id = ?1 AND COALESCE(users.is_banned, 0) = 0 ORDER BY CASE WHEN game_scores.game_id IN ('memory-match','laser-logic') THEN game_scores.best_score END ASC, CASE WHEN game_scores.game_id NOT IN ('memory-match','laser-logic') THEN game_scores.best_score END DESC, game_scores.updated_at ASC, users.username_norm ASC LIMIT 10"
+      "SELECT users.username, game_scores.best_score, game_scores.updated_at, game_scores.hint_used FROM game_scores JOIN users ON users.id = game_scores.user_id WHERE game_scores.game_id = ?1 AND COALESCE(users.is_banned, 0) = 0 ORDER BY CASE WHEN game_scores.game_id IN ('memory-match','laser-logic','laser-logic-no-hints','laser-logic-hints') THEN game_scores.best_score END ASC, CASE WHEN game_scores.game_id NOT IN ('memory-match','laser-logic','laser-logic-no-hints','laser-logic-hints') THEN game_scores.best_score END DESC, game_scores.updated_at ASC, users.username_norm ASC LIMIT 10"
     ).bind(gameId).all();
     const entries = (result.results || []).map((entry, index) => ({
       rank: index + 1,
@@ -325,7 +337,7 @@ async function handleAuth(request, env, diagnostic) {
     const previous = await db.prepare(
       "SELECT best_score, hint_used FROM game_scores WHERE game_id = ?1 AND user_id = ?2"
     ).bind(gameId, user.id).first();
-    const lowerIsBetter = gameId === "memory-match" || gameId === "laser-logic";
+    const lowerIsBetter = ["memory-match","laser-logic","laser-logic-no-hints","laser-logic-hints"].includes(gameId);
     const betterScore = !previous || (lowerIsBetter
       ? score < previous.best_score
       : score > previous.best_score);
@@ -388,7 +400,7 @@ async function handleAuth(request, env, diagnostic) {
 
     diagnostic.stage = "admin_scores_list";
     const result = await db.prepare(
-      "SELECT game_scores.game_id, game_scores.user_id, users.username, game_scores.best_score, game_scores.updated_at, game_scores.hint_used FROM game_scores JOIN users ON users.id = game_scores.user_id ORDER BY game_scores.game_id ASC, CASE WHEN game_scores.game_id IN ('memory-match','laser-logic') THEN game_scores.best_score END ASC, CASE WHEN game_scores.game_id NOT IN ('memory-match','laser-logic') THEN game_scores.best_score END DESC, users.username_norm ASC"
+      "SELECT game_scores.game_id, game_scores.user_id, users.username, game_scores.best_score, game_scores.updated_at, game_scores.hint_used FROM game_scores JOIN users ON users.id = game_scores.user_id ORDER BY game_scores.game_id ASC, CASE WHEN game_scores.game_id IN ('memory-match','laser-logic','laser-logic-no-hints','laser-logic-hints') THEN game_scores.best_score END ASC, CASE WHEN game_scores.game_id NOT IN ('memory-match','laser-logic','laser-logic-no-hints','laser-logic-hints') THEN game_scores.best_score END DESC, users.username_norm ASC"
     ).all();
     return json({
       ok: true,
