@@ -8,8 +8,16 @@
   const searchInput = $("searchInput");
   const refreshButton = $("refreshButton");
   const logoutButton = $("logoutButton");
+  const scoresList = $("scoresList");
+  const scoresStatus = $("scoresStatus");
+  const scoresEmptyState = $("scoresEmptyState");
+  const scoreGameFilter = $("scoreGameFilter");
+  const scoreRefreshButton = $("scoreRefreshButton");
+  const clearScoresButton = $("clearScoresButton");
   let accounts = [];
+  let scores = [];
   let busy = false;
+  let scoresBusy = false;
 
   async function api(path, body) {
     const response = await fetch(path, {
@@ -165,8 +173,136 @@
     }
   }
 
+  function gameLabel(gameId) {
+    const labels = {
+      snake: "Snake",
+      "road-hopper": "Road Hopper"
+    };
+    return labels[gameId] || gameId;
+  }
+
+  function renderScores() {
+    const selected = scoreGameFilter.value || "all";
+    const games = [...new Set(scores.map(score => score.gameId))].sort();
+    scoreGameFilter.replaceChildren();
+    const allOption = document.createElement("option");
+    allOption.value = "all";
+    allOption.textContent = "Alle Spiele";
+    scoreGameFilter.append(allOption);
+    for (const gameId of games) {
+      const option = document.createElement("option");
+      option.value = gameId;
+      option.textContent = gameLabel(gameId);
+      scoreGameFilter.append(option);
+    }
+    scoreGameFilter.value = games.includes(selected) ? selected : "all";
+
+    scoresList.replaceChildren();
+    const visible = scores.filter(score =>
+      scoreGameFilter.value === "all" || score.gameId === scoreGameFilter.value
+    );
+
+    for (const score of visible) {
+      const row = document.createElement("article");
+      row.className = "account-row score-row";
+
+      const info = document.createElement("div");
+      info.className = "account-info";
+      const title = document.createElement("h3");
+      title.className = "account-name";
+      title.textContent = score.username;
+      const meta = document.createElement("p");
+      meta.className = "account-meta";
+      meta.textContent = gameLabel(score.gameId) + " · Highscore: " +
+        Number(score.score).toLocaleString("de-DE");
+      const date = document.createElement("p");
+      date.className = "account-meta";
+      date.textContent = "Zuletzt verbessert: " + dateLabel(score.updatedAt);
+      info.append(title, meta, date);
+
+      const actions = document.createElement("div");
+      actions.className = "account-actions";
+      actions.append(makeButton("Highscore löschen", "action-button danger", () => deleteScore(score)));
+      row.append(info, actions);
+      scoresList.append(row);
+    }
+
+    scoresEmptyState.hidden = visible.length !== 0;
+  }
+
+  async function loadScores() {
+    if (scoresBusy) return;
+    scoresBusy = true;
+    scoreRefreshButton.disabled = true;
+    clearScoresButton.disabled = true;
+    scoresStatus.textContent = "Highscores werden geladen …";
+    try {
+      const data = await api("/api/auth/admin/scores");
+      scores = Array.isArray(data.scores) ? data.scores : [];
+      scoresStatus.textContent = scores.length
+        ? scores.length + (scores.length === 1 ? " Highscore gefunden." : " Highscores gefunden.")
+        : "Noch keine Highscores gespeichert.";
+      renderScores();
+      clearScoresButton.disabled = scores.length === 0;
+    } catch (error) {
+      scoresStatus.textContent = error.message;
+    } finally {
+      scoresBusy = false;
+      scoreRefreshButton.disabled = false;
+      if (scores.length > 0) clearScoresButton.disabled = false;
+    }
+  }
+
+  async function deleteScore(score) {
+    if (!window.confirm(
+      "Highscore von „" + score.username + "“ für „" + gameLabel(score.gameId) +
+      "“ wirklich löschen? Der Wert wird aus der Rangliste entfernt."
+    )) return;
+
+    try {
+      await api("/api/auth/admin/scores/delete", {
+        gameId: score.gameId,
+        userId: score.userId
+      });
+      await loadScores();
+    } catch (error) {
+      window.alert(error.message);
+    }
+  }
+
+  async function clearAllScores() {
+    if (!scores.length) return;
+    if (!window.confirm(
+      "Wirklich alle Highscores aus allen Spielen löschen? Diese Aktion kann nicht rückgängig gemacht werden."
+    )) return;
+
+    const confirmation = window.prompt(
+      "Bitte zur Bestätigung genau ALLE HIGHSCORES LÖSCHEN eingeben:"
+    );
+    if (confirmation !== "ALLE HIGHSCORES LÖSCHEN") {
+      if (confirmation !== null) window.alert("Die Bestätigung stimmt nicht überein. Es wurde nichts gelöscht.");
+      return;
+    }
+
+    clearScoresButton.disabled = true;
+    try {
+      const result = await api("/api/auth/admin/scores/clear", {
+        confirmText: confirmation
+      });
+      scores = [];
+      renderScores();
+      scoresStatus.textContent = Number(result.deleted || 0) + " Highscores gelöscht.";
+    } catch (error) {
+      window.alert(error.message);
+      clearScoresButton.disabled = false;
+    }
+  }
+
   searchInput.addEventListener("input", render);
   refreshButton.addEventListener("click", loadAccounts);
+  scoreRefreshButton.addEventListener("click", loadScores);
+  scoreGameFilter.addEventListener("change", renderScores);
+  clearScoresButton.addEventListener("click", clearAllScores);
   logoutButton.addEventListener("click", async () => {
     logoutButton.disabled = true;
     try {
@@ -179,4 +315,5 @@
   });
 
   loadAccounts();
+  loadScores();
 })();
