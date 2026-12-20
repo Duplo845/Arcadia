@@ -2,10 +2,13 @@
   "name": "arcadia",
   "main": "./_worker.js",
   "compatibility_date": "2026-12-20",
+  "vars": {
+    "ARCADIA_ADMIN_USERNAME": "Admin"
+  },
   "assets": {
     "directory": ".",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/admin*"]
   },
   "d1_databases": [
     {
