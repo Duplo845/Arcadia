@@ -42,7 +42,15 @@ async function ensureSchema(db) {
           action TEXT NOT NULL,
           attempted_at INTEGER NOT NULL
         )`),
-        db.prepare("CREATE INDEX IF NOT EXISTS idx_auth_attempts_rate ON auth_attempts(ip_hash, action, attempted_at)")
+        db.prepare("CREATE INDEX IF NOT EXISTS idx_auth_attempts_rate ON auth_attempts(ip_hash, action, attempted_at)"),
+        db.prepare(`CREATE TABLE IF NOT EXISTS game_scores (
+          game_id TEXT NOT NULL,
+          user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          best_score INTEGER NOT NULL CHECK(best_score >= 0),
+          updated_at INTEGER NOT NULL,
+          PRIMARY KEY (game_id, user_id)
+        )`),
+        db.prepare("CREATE INDEX IF NOT EXISTS idx_game_scores_leaderboard ON game_scores(game_id, best_score DESC, updated_at ASC)")
       ]);
 
       // Add moderation columns to databases created before the admin panel existed.
@@ -220,6 +228,62 @@ async function handleAuth(request, env, diagnostic) {
 
   if (request.method === "POST" && !originAllowed(request)) {
     return json({ ok: false, message: "Ungültige Anfrage." }, 403);
+  }
+
+  const leaderboardMatch = path.match(/^\\/api\\/leaderboards\\/([a-z0-9][a-z0-9-]{0,39})$/);
+  if (leaderboardMatch && request.method === "GET") {
+    const gameId = leaderboardMatch[1];
+    diagnostic.stage = "leaderboard_fetch";
+    const result = await db.prepare(
+      "SELECT users.username, game_scores.best_score, game_scores.updated_at FROM game_scores JOIN users ON users.id = game_scores.user_id WHERE game_scores.game_id = ?1 AND COALESCE(users.is_banned, 0) = 0 ORDER BY game_scores.best_score DESC, game_scores.updated_at ASC, users.username_norm ASC LIMIT 10"
+    ).bind(gameId).all();
+    const entries = (result.results || []).map((entry, index) => ({
+      rank: index + 1,
+      username: entry.username,
+      score: entry.best_score,
+      updatedAt: entry.updated_at
+    }));
+    return json({ ok: true, gameId, entries });
+  }
+
+  if (path === "/api/leaderboards/submit" && request.method === "POST") {
+    diagnostic.stage = "leaderboard_submit_authorize";
+    const user = await currentUser(request, db);
+    if (!user) return json({ ok: false, code: "login_required", message: "Melde dich an, um Highscores zu speichern." }, 401);
+
+    diagnostic.stage = "leaderboard_submit_rate_limit";
+    if (!await rateLimit(db, request, "score", 120, 900)) {
+      return json({ ok: false, message: "Zu viele Score-Einreichungen. Bitte kurz warten." }, 429);
+    }
+
+    let body;
+    diagnostic.stage = "leaderboard_submit_parse_body";
+    try { body = await parseBody(request); } catch {
+      return json({ ok: false, message: "Ungültige Score-Daten." }, 400);
+    }
+    const gameId = typeof body.gameId === "string" ? body.gameId : "";
+    const score = body.score;
+    if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(gameId) ||
+        !Number.isSafeInteger(score) || score < 0 || score > 1000000000) {
+      return json({ ok: false, message: "Ungültiger Highscore." }, 400);
+    }
+
+    const now = Math.floor(Date.now() / 1000);
+    diagnostic.stage = "leaderboard_submit_upsert";
+    await db.prepare(
+      "INSERT INTO game_scores (game_id, user_id, best_score, updated_at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(game_id, user_id) DO UPDATE SET best_score = CASE WHEN excluded.best_score > game_scores.best_score THEN excluded.best_score ELSE game_scores.best_score END, updated_at = CASE WHEN excluded.best_score > game_scores.best_score THEN excluded.updated_at ELSE game_scores.updated_at END"
+    ).bind(gameId, user.id, score, now).run();
+
+    diagnostic.stage = "leaderboard_submit_result";
+    const personal = await db.prepare(
+      "SELECT best_score FROM game_scores WHERE game_id = ?1 AND user_id = ?2"
+    ).bind(gameId, user.id).first();
+    return json({
+      ok: true,
+      gameId,
+      bestScore: personal ? personal.best_score : score,
+      improved: Boolean(personal && personal.best_score === score)
+    });
   }
 
   if (path === "/api/auth/me" && request.method === "GET") {
@@ -519,7 +583,7 @@ export default {
       }
     }
 
-    if (url.pathname.startsWith("/api/auth/")) {
+    if (url.pathname.startsWith("/api/auth/") || url.pathname.startsWith("/api/leaderboards/")) {
       const diagnostic = { stage: "request_dispatch" };
       try {
         return await handleAuth(request, env, diagnostic);
