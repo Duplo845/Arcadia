@@ -5,18 +5,18 @@
   const H = 460;
   const GAME_DEFS = [
     { id:"brick-breaker", name:"Brick Breaker", hint:"Bewege den Schläger mit Maus, Touch oder A/D. Leertaste startet.", hintEn:"Move the paddle with mouse, touch or A/D. Space starts.", category:"arcade" },
-    { id:"asteroid-drift", name:"Asteroid Drift", hint:"A/D drehen, W beschleunigt, Leertaste schießt. Touch: links/rechts drehen, Mitte beschleunigt und schießt.", hintEn:"A/D rotate, W thrusts, Space fires. Touch: tap left/right to turn, center to thrust and fire.", category:"arcade" },
+    { id:"asteroid-drift", name:"Asteroid Drift", hint:"A/D oder ←/→ drehen, W/↑ Schub, S/↓ bremsen, Leertaste schießt. Handy/iPad: Pfeiltasten; Tippen ins Spielfeld schießt.", hintEn:"A/D rotate, W thrusts, Space fires. Touch: tap left/right to turn, center to thrust and fire.", category:"arcade" },
     { id:"space-defender", name:"Space Defender", hint:"A/D oder Pfeiltasten bewegen, Leertaste schießt. Touch: Tippe auf deine gewünschte Position zum Bewegen und Schießen.", hintEn:"Move with A/D or arrows and shoot with Space. Touch: tap where you want to move and shoot.", category:"arcade" },
     { id:"cloud-hop", name:"Cloud Hop", hint:"Klicke, tippe oder drücke Leertaste, um zu fliegen.", hintEn:"Click, tap or press Space to flap.", category:"arcade" },
     { id:"sky-climber", name:"Sky Climber", hint:"Mit A/D oder Pfeiltasten bewegen. Touch: Tippe links oder rechts auf das Feld.", hintEn:"Move with A/D or arrows. Touch: tap the left or right side of the field.", category:"arcade" },
-    { id:"memory-match", name:"Memory Match", hint:"Finde alle acht Paare. Jeder Versuch mit zwei Karten zählt als ein Zug – möglichst wenige Züge gewinnen.", hintEn:"Find all eight pairs. Each two-card attempt counts as one move – fewer moves wins.", category:"puzzle" },
+    { id:"memory-match", name:"Memory Match", hint:"Finde alle Paare. Jeder Versuch mit zwei Karten zählt als ein Zug – möglichst wenige Züge gewinnen.", hintEn:"Find all eight pairs. Each two-card attempt counts as one move – fewer moves wins.", category:"puzzle" },
     { id:"minesweeper", name:"Minesweeper", hint:"Klassisches Minesweeper: Öffne alle Felder ohne Mine. Zahlen zeigen Minen in den 8 Nachbarfeldern. Linksklick öffnet, Rechtsklick markiert. Der erste Klick ist sicher.", hintEn:"Classic Minesweeper: reveal every safe tile. Numbers show mines in the 8 neighboring tiles. Left-click reveals, right-click flags. The first click is safe.", category:"puzzle" },
     { id:"simon-sequence", name:"Simon Sequence", hint:"Merke dir die Farbreihenfolge und wiederhole sie mit 1–4.", hintEn:"Remember the color sequence and repeat it with 1–4.", category:"puzzle" },
     { id:"mole-mania", name:"Mole Mania", hint:"Klicke die Maulwürfe, bevor sie wieder verschwinden.", hintEn:"Click the moles before they disappear.", category:"arcade" },
     { id:"bubble-burst", name:"Bubble Burst", hint:"Lass in 30 Sekunden so viele Blasen wie möglich platzen.", hintEn:"Pop as many bubbles as possible in 30 seconds.", category:"arcade" },
-    { id:"tower-stack", name:"Tower Stack", hint:"Klicke oder drücke Leertaste, um den beweglichen Block abzusetzen.", hintEn:"Click or press Space to drop the moving block.", category:"arcade" },
+    { id:"tower-stack", name:"Tower Stack", hint:"Setze den beweglichen Block möglichst genau auf den Turm. Jeder platzierte Block gibt einen Punkt.", hintEn:"Click or press Space to drop the moving block.", category:"arcade" },
     { id:"neon-dash", name:"Neon Dash", hint:"Springe mit Leertaste, W oder Klick über Hindernisse.", hintEn:"Jump with Space, W or click to avoid obstacles.", category:"arcade" },
-    { id:"orbit-guard", name:"Orbit Guard", hint:"Du bist der grüne Punkt auf dem Ring. Bewege ihn mit A/D, Pfeiltasten oder Tippen um den Planeten und weiche den roten Punkten aus.", hintEn:"You are the green dot on the ring. Use A/D, arrows or taps to orbit the planet and avoid the red dots.", category:"arcade" },
+    { id:"orbit-guard", name:"Orbit Guard", hint:"Verteidige den Planeten: Fange rote Kugeln mit deinem grünen Satelliten auf dem Ring ab. Jede verpasste Kugel kostet ein Leben.", hintEn:"You are the green dot on the ring. Use A/D, arrows or taps to orbit the planet and avoid the red dots.", category:"arcade" },
     { id:"reaction-rush", name:"Reaction Rush", hint:"Warte auf GRÜN und klicke so schnell wie möglich. Nicht zu früh!", hintEn:"Wait for GREEN and click as fast as possible. Not too early!", category:"puzzle" },
     { id:"laser-logic", name:"Laser Logic", hint:"Klicke ein Feld: Es schaltet sich selbst und seine direkten Nachbarn um. Ziel: alle Felder ausschalten. Der Hinweis-Button zeigt einen Lösungszug.", hintEn:"Click a tile: it toggles itself and its direct neighbors. Goal: turn every light off. The Hint button reveals a valid move.", category:"puzzle" }
   ];
@@ -103,13 +103,41 @@
       this.hintButton.hidden=def.id!=="laser-logic";
       [this.startButton,this.pauseButton,this.restartButton,this.soundButton].forEach(b=>b.type="button");
       controls.append(this.startButton,this.pauseButton,this.restartButton,this.soundButton,this.flagButton,this.hintButton);
+      this.asteroidTouchControls=null;
+      if(this.id==="asteroid-drift"){
+        const pad=$("div","asteroid-touch-controls");
+        const directions=[
+          {key:"arrowup",symbol:"↑",label:"Schub / Thrust",place:"up"},
+          {key:"arrowleft",symbol:"←",label:"Links drehen / Turn left",place:"left"},
+          {key:"arrowdown",symbol:"↓",label:"Bremsen / Brake",place:"down"},
+          {key:"arrowright",symbol:"→",label:"Rechts drehen / Turn right",place:"right"}
+        ];
+        directions.forEach(({key,symbol,label,place})=>{
+          const button=$("button","asteroid-direction-button",symbol);
+          button.type="button";button.setAttribute("aria-label",label);button.dataset.place=place;
+          const release=()=>this.keys.delete(key);
+          button.addEventListener("pointerdown",event=>{
+            event.preventDefault();
+            if(this.state==="ready")this.start();
+            if(this.state==="running")this.keys.add(key);
+            try{button.setPointerCapture(event.pointerId);}catch(_){}
+          });
+          button.addEventListener("pointerup",release);
+          button.addEventListener("pointercancel",release);
+          button.addEventListener("lostpointercapture",release);
+          pad.append(button);
+        });
+        this.asteroidTouchControls=pad;
+      }
       this.flagButton.addEventListener("click",()=>{
         this.mineFlagMode=!this.mineFlagMode;
         this.updateLanguage();
       });
       this.hintButton.addEventListener("click",()=>this.laserHint());
       this.hint = $("p","controls-hint",def.hint);
-      this.shell.append(this.difficultySelector,metrics,this.canvas,controls,this.hint);
+      this.shell.append(this.difficultySelector,metrics,this.canvas);
+      if(this.asteroidTouchControls)this.shell.append(this.asteroidTouchControls);
+      this.shell.append(controls,this.hint);
 
       const createLeaderboard=(gameId,titleKey)=>{
         const panel=$("section","leaderboard-panel");
@@ -174,6 +202,11 @@
     updateLanguage() {
       const en=document.documentElement.lang==="en";
       this.hint.textContent=en?this.def.hintEn:this.def.hint;
+      if(this.id==="orbit-guard")this.hint.textContent=en?"Defend the planet: intercept red orbs with your green satellite on the ring. Every orb that gets through costs one life.":"Verteidige den Planeten: Fange rote Kugeln mit deinem grünen Satelliten auf dem Ring ab. Jede verpasste Kugel kostet ein Leben.";
+      if(this.id==="memory-match"){
+        const pairs=this.difficulty==="easy"?8:this.difficulty==="hard"?20:14;
+        this.hint.textContent=en?("Find all "+pairs+" pairs. Each two-card attempt counts as one move — fewer moves wins."):("Finde alle "+pairs+" Paare. Jeder Versuch mit zwei Karten zählt als ein Zug – möglichst wenige Züge gewinnen.");
+      }
       this.closeButton.textContent=en?"Close ×":"Schließen ×";
       this.metricLabels[0].textContent=this.id==="memory-match"?(en?"Moves":"Züge"):(en?"Score":"Punkte");
       this.metricLabels[1].textContent="Status";
@@ -303,7 +336,7 @@
         case "neon-dash":
           d.player={x:150,y:370,vy:0,ground:true}; d.obstacles=[]; d.spawn=1; d.world=0; break;
         case "orbit-guard":
-          d.angle=-Math.PI/2; d.hazards=[]; d.spawn=.8; d.orbit=142; d.center={x:360,y:230}; break;
+          d.angle=-Math.PI/2; d.hazards=[]; d.spawn=.8; d.orbit=142; d.center={x:360,y:230}; d.lives=3; break;
         case "reaction-rush":
           d.round=0; d.rounds=5; d.phase="wait"; d.delay=rand(1.4,3.2); d.phaseTime=0; d.reactionTotal=0; d.lastReaction=0; d.early=false; break;
         case "laser-logic":
@@ -323,20 +356,84 @@
 
     applyDifficultySettings() {
       const d=this.data,easy=this.difficulty==="easy",hard=this.difficulty==="hard";
-      if(this.id==="brick-breaker"){d.paddle.w=easy?154:hard?86:118;d.lives=easy?5:hard?2:3;const k=easy?.82:hard?1.22:1;d.ball.vx*=k;d.ball.vy*=k;}
-      if(this.id==="asteroid-drift"){const n=easy?5:hard?10:7;while(d.rocks.length>n)d.rocks.pop();while(d.rocks.length<n)d.rocks.push(this.newRock(rand(0,W),rand(0,H),rand(22,34)));d.lives=easy?5:hard?2:3;const k=easy?.78:hard?1.28:1;d.rocks.forEach(r=>{r.vx*=k;r.vy*=k;});}
-      if(this.id==="space-defender"){d.enemyRows=easy?3:hard?5:4;d.enemies=[];for(let r=0;r<d.enemyRows;r++)for(let c=0;c<9;c++)d.enemies.push({x:105+c*64,y:78+r*43,alive:true});d.lives=easy?5:hard?2:3;d.enemySpeedMultiplier=easy?.78:hard?1.3:1;d.enemyFireInterval=easy?1.55:hard?.72:1.1;d.enemyShotSpeed=easy?.8:hard?1.3:1;}
-      if(this.id==="cloud-hop"){d.pipeSpeed=easy?178:hard?270:220;d.gapW=easy?238:hard?145:190;d.obstacles.forEach(o=>o.gapW=d.gapW);}
-      if(this.id==="sky-climber"){d.platformWidthMin=easy?112:hard?62:84;d.platformWidthMax=easy?145:hard?94:125;d.jumpPower=easy?500:hard?395:440;d.platforms.forEach(p=>{p.w=rand(d.platformWidthMin,d.platformWidthMax);p.x=clamp(p.x,15,W-p.w-15);});}
-      if(this.id==="memory-match"){const symbols=["◆","●","▲","✦","☾","✿","⬟","♥","♣","☀"],n=easy?6:hard?10:8;d.deck=symbols.slice(0,n).flatMap(x=>[x,x]);for(let i=d.deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d.deck[i],d.deck[j]]=[d.deck[j],d.deck[i]];}}
-      if(this.id==="minesweeper"){d.cols=easy?8:hard?12:10;d.rows=8;d.mines=easy?9:hard?20:12;d.tiles=Array.from({length:d.cols*d.rows},()=>({mine:false,n:0,open:false,flag:false}));d.offsetX=(W-d.cols*50)/2;d.offsetY=(H-d.rows*42)/2;d.first=true;d.flags=0;d.revealed=0;d.lost=false;d.explodedIndex=-1;}
-      if(this.id==="simon-sequence"){d.maxLength=easy?12:hard?24:18;d.activeDuration=easy?.58:hard?.34:.46;d.betweenDuration=easy?.24:hard?.12:.18;}
-      if(this.id==="mole-mania"){d.switchMin=easy?.62:hard?.2:.38;d.switchMax=easy?1.05:hard?.42:.8;d.hitDelay=easy?.32:hard?.12:.22;d.switchTimer=rand(d.switchMin,d.switchMax);}
-      if(this.id==="bubble-burst"){const n=easy?10:hard?20:14;d.bubbles=Array.from({length:n},()=>this.newBubble());}
-      if(this.id==="tower-stack"){const w=easy?340:hard?245:300;d.blocks=[{x:(W-w)/2,y:420,w}];d.moving={x:0,y:390,w};d.speed=easy?125:hard?205:155;d.speedIncrement=easy?9:hard?19:13;}
-      if(this.id==="neon-dash"){d.spawnMin=easy?1.35:hard?.76:1.05;d.spawnMax=easy?1.85:hard?1.12:1.5;d.spawn=rand(d.spawnMin,d.spawnMax);d.speedMultiplier=easy?.82:hard?1.25:1;d.obstacleHeightMin=easy?24:hard?42:30;d.obstacleHeightMax=easy?46:hard?72:58;}
-      if(this.id==="orbit-guard"){d.spawnMin=easy?1.15:hard?.55:.82;d.spawnMax=easy?1.55:hard?.82:1.12;d.spawn=rand(d.spawnMin,d.spawnMax);d.hazardSpeedMin=easy?60:hard?105:78;d.hazardSpeedMax=easy?82:hard?138:100;}
-      if(this.id==="reaction-rush"){d.rounds=easy?3:hard?8:5;d.delayMin=easy?1.8:hard?.8:1.3;d.delayMax=easy?3.5:hard?2.1:3.1;d.delay=rand(d.delayMin,d.delayMax);}
+      if(this.id==="brick-breaker"){
+        d.paddle.w=easy?165:hard?72:108;d.lives=easy?6:hard?1:3;
+        const speed=easy?.78:hard?1.52:1;d.ball.vx*=speed;d.ball.vy*=speed;
+        d.bricks.forEach(brick=>{
+          const row=Math.round((brick.y-58)/28);
+          brick.hp=easy?1:hard?(row<2?3:2):(row===0?2:1);
+        });
+      }
+      if(this.id==="asteroid-drift"){
+        const n=easy?4:hard?12:7;
+        while(d.rocks.length>n)d.rocks.pop();
+        while(d.rocks.length<n)d.rocks.push(this.newRock(rand(0,W),rand(0,H),rand(22,34)));
+        d.lives=easy?5:hard?2:3;const k=easy?.72:hard?1.48:1;
+        d.rocks.forEach(r=>{r.vx*=k;r.vy*=k;});
+      }
+      if(this.id==="space-defender"){
+        d.enemyRows=easy?3:hard?5:4;d.enemies=[];
+        for(let r=0;r<d.enemyRows;r++)for(let c=0;c<9;c++)d.enemies.push({x:105+c*64,y:78+r*43,alive:true});
+        d.lives=easy?5:hard?2:3;d.enemySpeedMultiplier=easy?.78:hard?1.3:1;
+        d.enemyFireInterval=easy?1.55:hard?.72:1.1;d.enemyShotSpeed=easy?.8:hard?1.3:1;
+      }
+      if(this.id==="cloud-hop"){
+        d.pipeSpeed=easy?178:hard?285:220;d.gapW=easy?248:hard?138:188;
+        d.obstacles.forEach(o=>o.gapW=d.gapW);
+      }
+      if(this.id==="sky-climber"){
+        d.platformGap=easy?50:hard?76:64;
+        d.platformWidthMin=easy?125:hard?64:96;d.platformWidthMax=easy?165:hard?88:132;
+        d.jumpPower=easy?520:hard?430:470;
+        const startW=easy?190:hard?145:165;
+        d.platforms=[{x:(W-startW)/2,y:410,w:startW}];
+        for(let i=1;i<9;i++){
+          const w=rand(d.platformWidthMin,d.platformWidthMax),prev=d.platforms[i-1];
+          const x=clamp(prev.x+rand(-135,135),15,W-w-15);
+          d.platforms.push({x,y:410-i*d.platformGap,w});
+        }
+      }
+      if(this.id==="memory-match"){
+        const symbols=["◆","●","▲","✦","☾","✿","⬟","♥","♣","☀","☂","✚","◇","★","♪","⚑","⬢","✪","☘","✧"];
+        const pairs=easy?8:hard?20:14;
+        d.deck=symbols.slice(0,pairs).flatMap(x=>[x,x]);
+        for(let i=d.deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d.deck[i],d.deck[j]]=[d.deck[j],d.deck[i]];}
+      }
+      if(this.id==="minesweeper"){
+        d.cols=easy?8:hard?12:10;d.rows=8;d.mines=easy?9:hard?20:12;
+        d.tiles=Array.from({length:d.cols*d.rows},()=>({mine:false,n:0,open:false,flag:false}));
+        d.offsetX=(W-d.cols*50)/2;d.offsetY=(H-d.rows*42)/2;
+        d.first=true;d.flags=0;d.revealed=0;d.lost=false;d.explodedIndex=-1;
+      }
+      if(this.id==="simon-sequence"){
+        d.maxLength=easy?12:hard?24:18;d.activeDuration=easy?.58:hard?.34:.46;d.betweenDuration=easy?.24:hard?.12:.18;
+      }
+      if(this.id==="mole-mania"){
+        d.switchMin=easy?.62:hard?.2:.38;d.switchMax=easy?1.05:hard?.42:.8;
+        d.hitDelay=easy?.32:hard?.12:.22;d.switchTimer=rand(d.switchMin,d.switchMax);
+      }
+      if(this.id==="bubble-burst"){
+        const n=easy?10:hard?20:14;d.bubbles=Array.from({length:n},()=>this.newBubble());
+      }
+      if(this.id==="tower-stack"){
+        const w=easy?360:hard?220:290;
+        d.blocks=[{x:(W-w)/2,y:420,w}];d.moving={x:0,y:390,w};d.dir=1;
+        d.speed=easy?105:hard?270:180;d.speedIncrement=easy?5:hard?23:12;
+      }
+      if(this.id==="neon-dash"){
+        d.spawnMin=easy?1.4:hard?.68:1.02;d.spawnMax=easy?1.9:hard?.98:1.42;
+        d.spawn=rand(d.spawnMin,d.spawnMax);d.speedMultiplier=easy?.82:hard?1.25:1;
+        d.obstacleHeightMin=easy?22:hard?46:32;d.obstacleHeightMax=easy?44:hard?78:60;
+      }
+      if(this.id==="orbit-guard"){
+        d.spawnMin=easy?1.45:hard?.48:.88;d.spawnMax=easy?1.9:hard?.7:1.18;
+        d.spawn=rand(d.spawnMin,d.spawnMax);d.hazardSpeedMin=easy?72:hard?140:105;
+        d.hazardSpeedMax=easy?92:hard?178:132;d.lives=easy?5:hard?2:3;
+      }
+      if(this.id==="reaction-rush"){
+        d.rounds=easy?3:hard?8:5;d.delayMin=easy?1.8:hard?.8:1.3;
+        d.delayMax=easy?3.5:hard?2.1:3.1;d.delay=rand(d.delayMin,d.delayMax);
+      }
     }
 
     applyPersonalScores(scores) {
@@ -474,7 +571,7 @@
 
     keyDown(e) {
       if(this.section.hidden) return;
-      if(e.target&&e.target.closest&&e.target.closest("button,input,textarea,select,[contenteditable='true']"))return;
+      if(e.target&&e.target.closest&&e.target.closest("input,textarea,select,[contenteditable='true']"))return;
       const key=e.key.toLowerCase();
       if(["arrowup","arrowdown","arrowleft","arrowright"," ","w","a","s","d","1","2","3","4"].includes(key)) e.preventDefault();
       if(this.state!=="running" && (key===" "||key==="enter")) { this.start();return; }
@@ -506,13 +603,7 @@
       else if(this.id==="reaction-rush") this.reactionClick();
       else if(this.id==="laser-logic") this.laserPick(p);
       else if(this.id==="space-defender") {this.data.player.x=clamp(p.x,28,W-28);this.fireSpace();}
-      else if(this.id==="asteroid-drift") {
-        const ship=this.data.ship;
-        if(p.x<W/3)ship.a-=.65;
-        else if(p.x>W*2/3)ship.a+=.65;
-        else {ship.vx+=Math.cos(ship.a)*95;ship.vy+=Math.sin(ship.a)*95;}
-        this.fireAsteroid();
-      }
+      else if(this.id==="asteroid-drift") this.fireAsteroid();
       else if(this.id==="sky-climber") this.data.player.x=p.x;
       else if(this.id==="orbit-guard") this.data.angle=p.x<W/2?this.data.angle-.28:this.data.angle+.28;
     }
@@ -567,7 +658,8 @@
       const d=this.data,s=d.ship;
       if(this.keys.has("a")||this.keys.has("arrowleft"))s.a-=3.7*dt;
       if(this.keys.has("d")||this.keys.has("arrowright"))s.a+=3.7*dt;
-      if(this.keys.has("w")||this.keys.has("arrowup")){s.vx+=Math.cos(s.a)*240*dt;s.vy+=Math.sin(s.a)*240*dt;}
+      if(this.keys.has("w")||this.keys.has("arrowup")){s.vx+=Math.cos(s.a)*260*dt;s.vy+=Math.sin(s.a)*260*dt;}
+      if(this.keys.has("s")||this.keys.has("arrowdown")){s.vx*=Math.pow(.88,dt*60);s.vy*=Math.pow(.88,dt*60);}
       s.vx*=.992;s.vy*=.992;s.x=(s.x+s.vx*dt+W)%W;s.y=(s.y+s.vy*dt+H)%H;
       d.bullets=d.bullets.filter(b=>b.life>0);
       for(const b of d.bullets){b.x=(b.x+b.vx*dt+W)%W;b.y=(b.y+b.vy*dt+H)%H;b.life-=dt;}
@@ -621,7 +713,8 @@
     updateCloud(dt) {
       const d=this.data,p=d.player;
       p.vy+=780*dt;p.y+=p.vy*dt;
-      for(const o of d.obstacles)o.x-=(d.pipeSpeed||220)*dt;
+      const currentPipeSpeed=(d.pipeSpeed||220)+this.time*8;
+      for(const o of d.obstacles)o.x-=currentPipeSpeed*dt;
       for(let i=0;i<d.obstacles.length;i++){
         const o=d.obstacles[i];
         if(o.x<-90){const max=Math.max(...d.obstacles.map(x=>x.x));d.obstacles[i]=this.newPipe(max+320);}
@@ -644,17 +737,34 @@
       if(p.y<210){
         const shift=210-p.y;p.y=210;d.height+=shift;this.setScore(Math.floor(d.height/5));
         for(const q of d.platforms)q.y+=shift;
-        for(let i=0;i<d.platforms.length;i++)if(d.platforms[i].y>H+20){const w=rand(d.platformWidthMin||80,d.platformWidthMax||125);d.platforms[i]={x:rand(15,W-w-15),y:rand(-60,-15),w};}
+        for(let i=0;i<d.platforms.length;i++){
+          if(d.platforms[i].y>H+20){
+            const top=d.platforms.reduce((best,q)=>q.y<best.y?q:best,d.platforms[0]);
+            const w=rand(d.platformWidthMin||80,d.platformWidthMax||125);
+            const x=clamp(top.x+rand(-135,135),15,W-w-15);
+            d.platforms[i]={x,y:top.y-(d.platformGap||64),w};
+          }
+        }
       }
       if(p.y>H+25)this.finish();
     }
 
+    memoryLayout() {
+      const cols=this.difficulty==="easy"?4:this.difficulty==="hard"?8:6;
+      const gapX=this.difficulty==="hard"?6:8,gapY=8,cardH=68;
+      const margin=24,cardW=(W-margin*2-gapX*(cols-1))/cols;
+      const rows=Math.ceil(this.data.deck.length/cols),totalH=rows*cardH+(rows-1)*gapY;
+      return {cols,gapX,gapY,cardW,cardH,x0:(W-(cols*cardW+(cols-1)*gapX))/2,y0:(H-totalH)/2+12};
+    }
+
     memoryPick(p) {
-      const col=Math.floor((p.x-77)/145),row=Math.floor((p.y-50)/76);
-      if(col<0||col>3||row<0||row>=Math.ceil(this.data.deck.length/4)||this.data.lock>0)return;
-      const cardX=77+col*145,cardY=50+row*76;
-      if(p.x<cardX||p.x>cardX+130||p.y<cardY||p.y>cardY+62)return;
-      const d=this.data,index=row*4+col;
+      const d=this.data,layout=this.memoryLayout();
+      const col=Math.floor((p.x-layout.x0)/(layout.cardW+layout.gapX));
+      const row=Math.floor((p.y-layout.y0)/(layout.cardH+layout.gapY));
+      if(col<0||col>=layout.cols||row<0||row>=Math.ceil(d.deck.length/layout.cols)||d.lock>0)return;
+      const cardX=layout.x0+col*(layout.cardW+layout.gapX),cardY=layout.y0+row*(layout.cardH+layout.gapY);
+      if(p.x<cardX||p.x>cardX+layout.cardW||p.y<cardY||p.y>cardY+layout.cardH)return;
+      const index=row*layout.cols+col;
       if(d.matched.has(index)||d.open.includes(index))return;
       d.open.push(index);this.playSound("step");
       if(d.open.length===2){
@@ -666,8 +776,6 @@
         }else d.lock=.72;
       }
     }
-
-    
 
     placeMines(safeIndex) {
       const d=this.data,safeX=safeIndex%d.cols,safeY=Math.floor(safeIndex/d.cols);
@@ -803,13 +911,16 @@
       const d=this.data,m=d.moving,base=d.blocks[d.blocks.length-1];
       const left=Math.max(m.x,base.x),right=Math.min(m.x+m.w,base.x+base.w),width=right-left;
       if(width<12){this.finish();return;}
-      const overhang=Math.abs(m.x-base.x);
       this.burst(m.x+m.w/2,m.y,"#8ee6cb",8);this.playSound("hit");
       d.blocks.push({x:left,y:m.y,w:width});
       this.setScore(this.score+1);
-      if(d.blocks.length>=14){this.setScore(this.score+5);this.finish();return;}
       d.moving={x:d.dir>0?30:W-width-30,y:m.y-30,w:width};
-      d.speed=Math.min(390,d.speed+(d.speedIncrement||13));
+      d.speed=Math.min(780,d.speed+(d.speedIncrement||12));
+      if(d.moving.y<105){
+        for(const block of d.blocks)block.y+=32;
+        d.moving.y+=32;
+        d.blocks=d.blocks.filter(block=>block.y<H+45);
+      }
     }
 
     jump() {
@@ -823,8 +934,12 @@
       p.vy+=1250*dt;p.y+=p.vy*dt;
       if(p.y>=370){p.y=370;p.vy=0;p.ground=true;}
       d.spawn-=dt;
-      if(d.spawn<=0){d.obstacles.push({x:W+30,w:rand(26,38),h:rand(d.obstacleHeightMin||30,d.obstacleHeightMax||58)});d.spawn=rand(d.spawnMin||1.05,d.spawnMax||1.5);}
-      const speed=(285+Math.min(125,this.time*4.5))*(d.speedMultiplier||1);
+      if(d.spawn<=0){
+        d.obstacles.push({x:W+30,w:rand(26,38),h:rand(d.obstacleHeightMin||30,d.obstacleHeightMax||58)});
+        const spawnScale=Math.max(.52,1-this.time*.006);
+        d.spawn=rand(d.spawnMin||1.05,d.spawnMax||1.5)*spawnScale;
+      }
+      const speed=(285+this.time*10)*(d.speedMultiplier||1);
       for(const o of d.obstacles)o.x-=speed*dt;
       d.obstacles=d.obstacles.filter(o=>o.x>-60);
       this.setScore(Math.floor(this.time));
@@ -839,19 +954,32 @@
 
     updateOrbit(dt) {
       const d=this.data;
-      if(this.keys.has("a")||this.keys.has("arrowleft"))d.angle-=2.9*dt;
-      if(this.keys.has("d")||this.keys.has("arrowright"))d.angle+=2.9*dt;
+      if(this.keys.has("a")||this.keys.has("arrowleft"))d.angle-=3.35*dt;
+      if(this.keys.has("d")||this.keys.has("arrowright"))d.angle+=3.35*dt;
       d.spawn-=dt;
-      if(d.spawn<=0){d.hazards.push({a:rand(0,Math.PI*2),r:245,spin:rand(-.16,.16),speed:rand(d.hazardSpeedMin||78,d.hazardSpeedMax||100)});d.spawn=rand(d.spawnMin||.82,d.spawnMax||1.12);}
-      for(const h of d.hazards){h.a+=h.spin*dt;h.r-=h.speed*dt;}
-      const player={x:d.center.x+Math.cos(d.angle)*d.orbit,y:d.center.y+Math.sin(d.angle)*d.orbit};
-      const collision=d.hazards.some(h=>{
-        const hazard={x:d.center.x+Math.cos(h.a)*h.r,y:d.center.y+Math.sin(h.a)*h.r};
-        return Math.hypot(player.x-hazard.x,player.y-hazard.y)<25;
-      });
-      if(collision){this.finish();return;}
-      d.hazards=d.hazards.filter(h=>h.r>42);
-      this.setScore(Math.floor(this.time));
+      if(d.spawn<=0){
+        d.hazards.push({a:rand(0,Math.PI*2),r:258,spin:rand(-.28,.28),speed:rand(d.hazardSpeedMin||105,d.hazardSpeedMax||132)});
+        d.spawn=rand(d.spawnMin||.88,d.spawnMax||1.18);
+      }
+      const remaining=[];
+      for(const h of d.hazards){
+        h.a+=h.spin*dt;
+        const previousRadius=h.r;h.r-=h.speed*dt;
+        const angleDelta=Math.atan2(Math.sin(h.a-d.angle),Math.cos(h.a-d.angle));
+        const crossedOrbit=previousRadius>=d.orbit&&h.r<=d.orbit;
+        if(crossedOrbit&&Math.abs(angleDelta)<.28){
+          this.setScore(this.score+10);
+          const x=d.center.x+Math.cos(h.a)*d.orbit,y=d.center.y+Math.sin(h.a)*d.orbit;
+          this.burst(x,y,"#8ee6cb",10);this.playSound("pop");continue;
+        }
+        if(h.r<=42){
+          d.lives--;this.playSound("bad");
+          if(d.lives<=0){this.finish();return;}
+          continue;
+        }
+        remaining.push(h);
+      }
+      d.hazards=remaining;
     }
 
     
@@ -1000,8 +1128,19 @@
       c.fillStyle="#d2e0fa";c.font="15px system-ui";c.fillText((document.documentElement.lang==="en"?"Height ":"Höhe ")+this.score,65,30);
     }
     drawMemory(c,d){
-      for(let i=0;i<d.deck.length;i++){const x=77+(i%4)*145,y=50+Math.floor(i/4)*76,open=d.open.includes(i)||d.matched.has(i);this.glow(c,open?"#8ee6cb":"#7899d7",open?10:4);this.rounded(c,x,y,130,62,12,open?"#254b50":"#202c42");c.shadowBlur=0;c.strokeStyle="rgba(190,215,255,.18)";c.strokeRect(x,y,130,62);c.textAlign="center";c.font="30px system-ui";c.fillStyle=open?"#effffb":"#8298bd";c.fillText(open?d.deck[i]:"?",x+65,y+42);}
-      c.textAlign="left";c.fillStyle="#b6c5e0";c.font="14px system-ui";c.fillText((document.documentElement.lang==="en"?"Moves: ":"Züge: ")+d.moves,72,30);
+      const layout=this.memoryLayout();
+      for(let i=0;i<d.deck.length;i++){
+        const col=i%layout.cols,row=Math.floor(i/layout.cols);
+        const x=layout.x0+col*(layout.cardW+layout.gapX),y=layout.y0+row*(layout.cardH+layout.gapY);
+        const open=d.open.includes(i)||d.matched.has(i);
+        this.glow(c,open?"#8ee6cb":"#7899d7",open?10:4);
+        this.rounded(c,x,y,layout.cardW,layout.cardH,8,open?"#254b50":"#202c42");
+        c.shadowBlur=0;c.strokeStyle="rgba(190,215,255,.18)";c.strokeRect(x,y,layout.cardW,layout.cardH);
+        c.textAlign="center";c.font=Math.min(34,layout.cardW*.43)+"px system-ui";
+        c.fillStyle=open?"#effffb":"#8298bd";c.fillText(open?d.deck[i]:"?",x+layout.cardW/2,y+layout.cardH*.67);
+      }
+      c.textAlign="left";c.fillStyle="#b6c5e0";c.font="14px system-ui";
+      c.fillText((document.documentElement.lang==="en"?"Moves: ":"Züge: ")+d.moves,28,30);
     }
     drawMines(c,d){
       for(let i=0;i<d.tiles.length;i++){
@@ -1064,7 +1203,10 @@
       const x=center.x+Math.cos(d.angle)*d.orbit,y=center.y+Math.sin(d.angle)*d.orbit;
       this.glow(c,"#8ee6cb",18);c.fillStyle="#8ee6cb";c.beginPath();c.arc(x,y,13,0,Math.PI*2);c.fill();c.shadowBlur=0;
       c.textAlign="center";c.font="13px system-ui";c.fillStyle="#b9c9e6";
-      c.fillText(document.documentElement.lang==="en"?"Move the green orb. Avoid red hazards.":"Bewege den grünen Punkt. Weiche roten Gefahren aus.",W/2,28);c.textAlign="left";
+      c.fillText(document.documentElement.lang==="en"?"Catch red orbs on the ring. Missed orbs damage the planet.":"Fange rote Kugeln auf dem Ring ab. Verpasste Kugeln treffen den Planeten.",W/2,28);
+      c.fillStyle="#ffb5c4";c.textAlign="left";c.font="14px system-ui";
+      c.fillText((document.documentElement.lang==="en"?"Planet lives: ":"Planetenleben: ")+d.lives,28,30);
+      c.textAlign="left";
     }
 
     
