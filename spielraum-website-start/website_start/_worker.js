@@ -322,6 +322,27 @@ async function handleAuth(request, env, diagnostic) {
     });
   }
 
+  if (path === "/api/auth/admin/scores" && request.method === "GET") {
+    diagnostic.stage = "admin_scores_authorize";
+    const admin = await currentUser(request, db);
+    if (!isAdminUser(admin, env)) return json({ ok: false, message: "Kein Zugriff." }, 403);
+
+    diagnostic.stage = "admin_scores_list";
+    const result = await db.prepare(
+      "SELECT game_scores.game_id, game_scores.user_id, users.username, game_scores.best_score, game_scores.updated_at FROM game_scores JOIN users ON users.id = game_scores.user_id ORDER BY game_scores.game_id ASC, game_scores.best_score DESC, users.username_norm ASC"
+    ).all();
+    return json({
+      ok: true,
+      scores: (result.results || []).map(score => ({
+        gameId: score.game_id,
+        userId: score.user_id,
+        username: score.username,
+        score: score.best_score,
+        updatedAt: score.updated_at
+      }))
+    });
+  }
+
   if (path.startsWith("/api/auth/admin/") && request.method === "POST") {
     diagnostic.stage = "admin_action_origin";
     const origin = request.headers.get("Origin");
@@ -337,6 +358,30 @@ async function handleAuth(request, env, diagnostic) {
     diagnostic.stage = "admin_action_parse_body";
     try { body = await parseBody(request); } catch {
       return json({ ok: false, message: "Ungültige Anfrage." }, 400);
+    }
+
+    if (path === "/api/auth/admin/scores/clear") {
+      const confirmation = typeof body.confirmText === "string" ? body.confirmText : "";
+      if (confirmation !== "ALLE HIGHSCORES LÖSCHEN") {
+        return json({ ok: false, message: "Bestätigung stimmt nicht überein." }, 400);
+      }
+      diagnostic.stage = "admin_scores_clear";
+      const result = await db.prepare("DELETE FROM game_scores").run();
+      return json({ ok: true, deleted: Number(result.meta?.changes || 0) });
+    }
+
+    if (path === "/api/auth/admin/scores/delete") {
+      const userId = typeof body.userId === "string" ? body.userId : "";
+      const gameId = typeof body.gameId === "string" ? body.gameId : "";
+      if (!/^[0-9a-f-]{36}$/i.test(userId) ||
+          !/^[a-z0-9][a-z0-9-]{0,39}$/.test(gameId)) {
+        return json({ ok: false, message: "Ungültiger Highscore." }, 400);
+      }
+      diagnostic.stage = "admin_score_delete";
+      const result = await db.prepare(
+        "DELETE FROM game_scores WHERE game_id = ?1 AND user_id = ?2"
+      ).bind(gameId, userId).run();
+      return json({ ok: true, deleted: Number(result.meta?.changes || 0) });
     }
 
     const userId = typeof body.userId === "string" ? body.userId : "";
