@@ -1,8 +1,17 @@
 {
   "name": "arcadia",
-  // GitHub-triggered deployment check
+  "main": "./_worker.js",
   "compatibility_date": "2026-12-20",
   "assets": {
-    "directory": "."
-  }
+    "directory": ".",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "arcadia-accounts",
+      "database_id": "ddd1a729-bf98-4154-ad0e-3c4947472f3b"
+    }
+  ]
 }
