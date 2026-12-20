@@ -250,7 +250,7 @@ async function handleAuth(request, env, diagnostic) {
     const gameId = leaderboardMatch[1];
     diagnostic.stage = "leaderboard_fetch";
     const result = await db.prepare(
-      "SELECT users.username, game_scores.best_score, game_scores.updated_at FROM game_scores JOIN users ON users.id = game_scores.user_id WHERE game_scores.game_id = ?1 AND COALESCE(users.is_banned, 0) = 0 ORDER BY game_scores.best_score DESC, game_scores.updated_at ASC, users.username_norm ASC LIMIT 10"
+      "SELECT users.username, game_scores.best_score, game_scores.updated_at FROM game_scores JOIN users ON users.id = game_scores.user_id WHERE game_scores.game_id = ?1 AND COALESCE(users.is_banned, 0) = 0 ORDER BY CASE WHEN game_scores.game_id = 'memory-match' THEN game_scores.best_score END ASC, CASE WHEN game_scores.game_id != 'memory-match' THEN game_scores.best_score END DESC, game_scores.updated_at ASC, users.username_norm ASC LIMIT 10"
     ).bind(gameId).all();
     const entries = (result.results || []).map((entry, index) => ({
       rank: index + 1,
@@ -287,11 +287,14 @@ async function handleAuth(request, env, diagnostic) {
     const previous = await db.prepare(
       "SELECT best_score FROM game_scores WHERE game_id = ?1 AND user_id = ?2"
     ).bind(gameId, user.id).first();
-    const improved = !previous || score > previous.best_score;
+    const lowerIsBetter = gameId === "memory-match";
+    const improved = !previous || (lowerIsBetter
+      ? score < previous.best_score
+      : score > previous.best_score);
 
     diagnostic.stage = "leaderboard_submit_upsert";
     await db.prepare(
-      "INSERT INTO game_scores (game_id, user_id, best_score, updated_at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(game_id, user_id) DO UPDATE SET best_score = CASE WHEN excluded.best_score > game_scores.best_score THEN excluded.best_score ELSE game_scores.best_score END, updated_at = CASE WHEN excluded.best_score > game_scores.best_score THEN excluded.updated_at ELSE game_scores.updated_at END"
+      "INSERT INTO game_scores (game_id, user_id, best_score, updated_at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(game_id, user_id) DO UPDATE SET best_score = CASE WHEN (excluded.game_id = 'memory-match' AND excluded.best_score < game_scores.best_score) OR (excluded.game_id != 'memory-match' AND excluded.best_score > game_scores.best_score) THEN excluded.best_score ELSE game_scores.best_score END, updated_at = CASE WHEN (excluded.game_id = 'memory-match' AND excluded.best_score < game_scores.best_score) OR (excluded.game_id != 'memory-match' AND excluded.best_score > game_scores.best_score) THEN excluded.updated_at ELSE game_scores.updated_at END"
     ).bind(gameId, user.id, score, now).run();
 
     diagnostic.stage = "leaderboard_submit_result";
