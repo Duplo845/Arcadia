@@ -763,3 +763,75 @@ body {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+
+/* Shared difficulty selectors and separate leaderboards */
+.difficulty-selector {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:12px;
+  margin:0 0 16px;
+  padding:12px;
+  border:1px solid rgba(150,184,231,.14);
+  border-radius:12px;
+  background:rgba(31,45,68,.44);
+}
+.difficulty-selector-label {
+  color:#b9c9e6;
+  font-size:12px;
+  font-weight:700;
+  letter-spacing:.06em;
+  text-transform:uppercase;
+}
+.difficulty-options {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  gap:7px;
+}
+.difficulty-button {
+  min-width:82px;
+  padding:8px 14px;
+  border:1px solid rgba(158,194,246,.2);
+  border-radius:9px;
+  background:rgba(18,27,42,.86);
+  color:#c8d6ed;
+  font:inherit;
+  font-size:13px;
+  font-weight:700;
+  cursor:pointer;
+  transition:background .16s ease,border-color .16s ease,color .16s ease,transform .16s ease;
+}
+.difficulty-button:hover { border-color:rgba(142,230,203,.55); transform:translateY(-1px); }
+.difficulty-button.active,
+.difficulty-button[aria-pressed="true"] {
+  border-color:rgba(142,230,203,.65);
+  background:rgba(77,139,126,.28);
+  color:#aaf1dd;
+  box-shadow:inset 0 0 0 1px rgba(142,230,203,.12);
+}
+.difficulty-leaderboards-grid {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:14px;
+  width:min(100%,1400px);
+  margin:20px auto 0;
+  padding:0 16px;
+  box-sizing:border-box;
+}
+.difficulty-leaderboards-grid .leaderboard-panel {
+  width:100%;
+  min-width:0;
+  margin:0;
+}
+@media (max-width:980px) {
+  .difficulty-leaderboards-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:620px) {
+  .difficulty-selector { gap:8px; padding:10px 8px; }
+  .difficulty-options { width:100%; }
+  .difficulty-button { flex:1; min-width:0; padding:9px 8px; }
+  .difficulty-leaderboards-grid { grid-template-columns:minmax(0,1fr); padding:0 9px; }
+}
