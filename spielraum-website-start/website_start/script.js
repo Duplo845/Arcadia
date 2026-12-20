@@ -181,6 +181,10 @@ document.querySelectorAll("[data-open-game]").forEach(button => {
     section.hidden = false;
     section.scrollIntoView({ behavior: "smooth", block: "start" });
     drawSnake();
+    if(window.ArcadiaScores){
+      window.ArcadiaScores.load(document.querySelector('[data-leaderboard="snake"]'));
+      window.ArcadiaScores.refreshPersonalScores();
+    }
   });
 });
 document.getElementById("closeSnake").addEventListener("click", async () => {
@@ -1097,6 +1101,10 @@ setLanguage("de");
       section.hidden = false;
       section.scrollIntoView({ behavior: "smooth", block: "start" });
       draw();
+      if(window.ArcadiaScores){
+        window.ArcadiaScores.load(document.querySelector('[data-leaderboard="road-hopper"]'));
+        window.ArcadiaScores.refreshPersonalScores();
+      }
     });
   });
 
