@@ -220,9 +220,9 @@
         this.hint.textContent=en?("Find all "+pairs+" pairs. Each two-card attempt counts as one move — fewer moves wins."):("Finde alle "+pairs+" Paare. Jeder Versuch mit zwei Karten zählt als ein Zug – möglichst wenige Züge gewinnen.");
       }
       this.closeButton.textContent=en?"Close ×":"Schließen ×";
-      this.metricLabels[0].textContent=this.id==="memory-match"?(en?"Moves":"Züge"):(en?"Score":"Punkte");
+      this.metricLabels[0].textContent=this.id==="memory-match"?(en?"Moves":"Züge"):this.id==="prism-maze"?(en?"Time":"Zeit"):(en?"Score":"Punkte");
       this.metricLabels[1].textContent="Status";
-      this.metricLabels[2].textContent=this.id==="memory-match"?(en?"Fewest":"Wenigste"):(en?"Best":"Rekord");
+      this.metricLabels[2].textContent=this.id==="memory-match"?(en?"Fewest":"Wenigste"):this.id==="prism-maze"?(en?"Best time":"Bestzeit"):(en?"Best":"Rekord");
       this.startButton.textContent=en?(this.state==="over"?"Play again":this.state==="paused"?"Resume":"Start"):this.state==="over"?"Erneut spielen":this.state==="paused"?"Weiter":"Starten";
       this.hintButton.textContent=en?"Hint":"Hinweis";
       this.pauseButton.textContent="Pause";
@@ -260,6 +260,7 @@
     storageKey() {
       const key=this.id==="memory-match"?"arcadia-best-memory-match-moves-"+this.difficulty:
         this.id==="laser-logic"?"arcadia-best-laser-logic-moves-"+this.difficulty:
+        this.id==="prism-maze"?"arcadia-best-prism-maze-seconds-"+this.difficulty:
         "arcadia-best-"+this.id+"-"+this.difficulty;
       if(this.difficulty==="medium"){
         const legacyKey=this.id==="memory-match"?"arcadia-best-memory-match-moves-v1":
@@ -286,9 +287,14 @@
       return wrap;
     }
 
+    formatScore(value) {
+      const formatted=Number(value||0).toLocaleString("de-DE");
+      return this.id==="prism-maze"?formatted+" s":formatted;
+    }
+
     setScore(value) {
       this.score=Math.max(0,Math.floor(value||0));
-      this.scoreNode.textContent=this.score.toLocaleString("de-DE");
+      this.scoreNode.textContent=this.formatScore(this.score);
     }
 
     setState(value) {
@@ -305,7 +311,7 @@
       if(this.raf) cancelAnimationFrame(this.raf);
       this.raf=0; this.time=0; this.lastFrame=0; this.finished=false;
       this.keys.clear(); this.particles=[]; this.mineFlagMode=false; if(this.flagButton)this.flagButton.textContent=document.documentElement.lang==="en"?"Marking: Off":"Markieren: Aus"; if(this.hintButton)this.hintButton.textContent=document.documentElement.lang==="en"?"Hint":"Hinweis"; this.setScore(0); this.setState("ready");
-      this.bestNode.textContent=this.best.toLocaleString("de-DE");
+      this.bestNode.textContent=this.formatScore(this.best);
       this.startButton.textContent=document.documentElement.lang==="en"?"Start":"Starten";
       this.pauseButton.textContent="Pause";
       this.data={};
@@ -360,7 +366,7 @@
           }
           break;
         case "lunar-lander": d.ship={x:360,y:90,vx:rand(-25,25),vy:0,angle:0};d.fuel=100;d.pad={x:rand(230,470),w:this.difficulty==="easy"?120:this.difficulty==="hard"?70:92};d.wind=rand(-15,15);d.touchThrust=false;d.soundAt=0;break;
-        case "tidal-sorter": d.basket=360;d.items=[];d.spawn=.5;d.remaining=45;d.color=0;d.mistakes=0;d.combo=0;d.maxMistakes=4;d.colorTimer=8;d.colorInterval=8;d.colors=["#8ee6cb","#ff8ba7","#ffcb79"];break;
+        case "tidal-sorter": d.basket=360;d.items=[];d.spawn=.5;d.color=0;d.mistakes=0;d.combo=0;d.maxMistakes=4;d.colorTimer=8;d.colorInterval=8;d.colors=["#8ee6cb","#ff8ba7","#ffcb79"];break;
         case "rail-switch": d.lane=1;d.trains=[];d.spawn=.8;d.distance=0;d.speed=235;d.switchFlash=0;d.flashLane=1;d.visualFrom=1;d.visualTo=1;d.switchAnim=0;break;
         case "prism-maze": d.mirrors=PRISM_SOLUTION.slice();d.target=PRISM_SOLUTION.slice();d.moves=0;d.time=0;d.lastMirror=-1;break;
         case "orbit-courier": d.angle=-Math.PI/2;d.lane=1;d.items=[];d.spawn=.7;d.center={x:360,y:230};d.radii=ORBIT_RADII.slice();d.lives=3;d.speed=2.5;d.trail=[];d.combo=0;d.delivered=0;break;
@@ -481,19 +487,19 @@
         ? ["laser-logic-"+this.difficulty+"-no-hints","laser-logic-"+this.difficulty+"-hints"]
         : [this.id+"-"+this.difficulty];
       const values=gameIds.map(id=>Number(scores[id])).filter(value=>Number.isSafeInteger(value)&&value>0);
-      const lowerIsBetter=this.id==="memory-match"||this.id==="laser-logic";
+      const lowerIsBetter=this.id==="memory-match"||this.id==="laser-logic"||this.id==="prism-maze";
       const serverBest=values.length
         ? (lowerIsBetter?Math.min(...values):Math.max(...values))
         : 0;
       this.best=serverBest;
-      this.bestNode.textContent=serverBest.toLocaleString("de-DE");
+      this.bestNode.textContent=this.formatScore(serverBest);
       try{
         if(serverBest>0)localStorage.setItem(this.bestStorageKey,String(serverBest));
         else localStorage.removeItem(this.bestStorageKey);
       }catch(_){}
     }
 
-    updateScoreDisplay() { this.scoreNode.textContent=this.score.toLocaleString("de-DE"); }
+    updateScoreDisplay() { this.scoreNode.textContent=this.formatScore(this.score); }
 
     newRock(x,y,r) {
       return {x,y,r,vx:rand(-90,90),vy:rand(-90,90),a:rand(0,Math.PI*2),spin:rand(-1.4,1.4)};
@@ -571,13 +577,13 @@
       this.setState("over");
       this.startButton.textContent=document.documentElement.lang==="en"?"Play again":"Erneut spielen";
       this.playSound(this.score>0?"win":"bad");
-      const lowerIsBetter=this.id==="memory-match"||this.id==="laser-logic";
+      const lowerIsBetter=this.id==="memory-match"||this.id==="laser-logic"||this.id==="prism-maze";
       const betterBest=lowerIsBetter
         ? (this.best===0 || this.score<this.best)
         : this.score>this.best;
       if(this.score>0 && betterBest){
         this.best=this.score;
-        this.bestNode.textContent=this.best.toLocaleString("de-DE");
+        this.bestNode.textContent=this.formatScore(this.best);
         try{localStorage.setItem(this.bestStorageKey,String(this.best));}catch(_){}
       }
       if(window.ArcadiaScores && this.score>0) {
@@ -1168,14 +1174,16 @@
       if(s.y>405){const safe=Math.abs(s.vx)<42&&s.vy<52&&s.x>d.pad.x-d.pad.w/2&&s.x<d.pad.x+d.pad.w/2;if(safe){this.setScore(Math.floor(d.fuel+500));this.finish();}else this.finish();}
     }
     updateSorter(dt){
-      const d=this.data;d.remaining-=dt;d.spawn-=dt;d.colorTimer-=dt;
+      const d=this.data;d.spawn-=dt;d.colorTimer-=dt;
       if(d.colorTimer<=0){d.color=(d.color+1)%3;d.colorTimer=d.colorInterval;d.combo=0;this.playSound("step");}
       if(this.keys.has("arrowleft")||this.keys.has("a"))d.basket-=340*dt;if(this.keys.has("arrowright")||this.keys.has("d"))d.basket+=340*dt;d.basket=clamp(d.basket,35,685);
       if(d.spawn<=0){d.items.push({x:rand(30,690),y:-18,color:Math.floor(rand(0,3)),r:rand(14,21),phase:rand(0,Math.PI*2),drift:rand(-d.drift,d.drift),driftRate:rand(1.2,2.7),speed:rand(.9,1.13)});d.spawn=rand(d.spawnMin,d.spawnMax);}
       for(const item of d.items){item.y+=d.fallSpeed*item.speed*dt;item.x=clamp(item.x+Math.sin(this.time*item.driftRate+item.phase)*item.drift*dt,18,702);
-        if(item.y>=402&&item.y<=454&&Math.abs(item.x-d.basket)<48){if(item.color===d.color){d.combo++;this.setScore(this.score+10+Math.min(20,d.combo*2));this.burst(item.x,item.y,d.colors[item.color],5);this.playSound("pop");}else{d.mistakes++;d.combo=0;this.playSound("bad");}item.caught=true;}
+        if(item.y>=402&&item.y<=454&&Math.abs(item.x-d.basket)<48){if(item.color===d.color){d.combo++;this.setScore(this.score+1);this.burst(item.x,item.y,d.colors[item.color],5);this.playSound("pop");}else{d.mistakes=Math.min(d.maxMistakes,d.mistakes+1);d.combo=0;this.playSound("bad");}item.caught=true;}
+        else if(item.y>454){d.mistakes=Math.min(d.maxMistakes,d.mistakes+1);d.combo=0;item.caught=true;this.playSound("bad");}
+        if(d.mistakes>=d.maxMistakes)break;
       }
-      d.items=d.items.filter(i=>!i.caught&&i.y<H+28);if(d.remaining<=0||d.mistakes>=d.maxMistakes)this.finish();
+      d.items=d.items.filter(i=>!i.caught&&i.y<H+28);if(d.mistakes>=d.maxMistakes)this.finish();
     }
     updateRail(dt){
       const d=this.data;d.distance+=dt;d.spawn-=dt;d.switchFlash=Math.max(0,d.switchFlash-dt);d.switchAnim=Math.max(0,d.switchAnim-dt);
@@ -1203,7 +1211,7 @@
     }
     prismPick(p){
       const index=PRISM_LAYOUT.findIndex(m=>Math.hypot(m.x-p.x,m.y-p.y)<35);if(index<0)return;this.data.mirrors[index]^=1;this.data.lastMirror=index;this.data.moves++;this.playSound("step");
-      if(this.tracePrism().success){this.setScore(Math.max(1,1000-this.data.moves*8-Math.floor(this.data.time*4)));this.playSound("win");this.burst(666,230,"#8ee6cb",34);this.finish();}
+      if(this.tracePrism().success){this.setScore(Math.max(1,Math.round(this.data.time)));this.playSound("win");this.burst(666,230,"#8ee6cb",34);this.finish();}
     }
     updateCourier(dt){
       const d=this.data;if(this.keys.has("arrowleft")||this.keys.has("a"))d.angle-=d.speed*dt;if(this.keys.has("arrowright")||this.keys.has("d"))d.angle+=d.speed*dt;d.angle=(d.angle+Math.PI*2)%(Math.PI*2);d.spawn-=dt;
@@ -1236,7 +1244,7 @@
       const colors=d.colors,en=document.documentElement.lang==="en",names=en?["MINT","ROSE","GOLD"]:["MINT","ROSA","GOLD"];
       c.fillStyle="rgba(17,29,47,.82)";c.fillRect(16,14,688,66);c.strokeStyle="rgba(160,190,235,.22)";c.strokeRect(16,14,688,66);c.fillStyle="#dce7ff";c.font="700 12px system-ui";c.fillText(en?"CATCH THIS COLOR":"DIESE FARBE FANGEN",30,34);
       for(let i=0;i<3;i++){const x=245+i*88,active=i===d.color;c.fillStyle=active?"rgba(255,255,255,.14)":"rgba(255,255,255,.04)";c.fillRect(x,23,76,42);c.strokeStyle=active?colors[i]:"rgba(200,215,240,.12)";c.lineWidth=active?3:1;c.strokeRect(x,23,76,42);c.fillStyle=colors[i];c.beginPath();c.arc(x+17,44,8,0,Math.PI*2);c.fill();c.fillStyle=active?"#fff":"#aab8cf";c.font="700 11px system-ui";c.fillText(names[i],x+30,48);}
-      c.fillStyle="#e5eeff";c.font="12px system-ui";c.fillText((en?"TIME ":"ZEIT ")+Math.ceil(d.remaining),28,101);c.fillText((en?"MISSES ":"FEHLER ")+d.mistakes+"/"+d.maxMistakes,126,101);c.fillText((en?"COMBO ":"SERIE ")+d.combo,270,101);c.fillText((en?"SHIFT ":"WECHSEL ")+Math.ceil(d.colorTimer)+"s",440,101);c.fillStyle="rgba(255,255,255,.12)";c.fillRect(440,110,150,4);c.fillStyle=colors[d.color];c.fillRect(440,110,150*clamp(d.colorTimer/d.colorInterval,0,1),4);
+      c.fillStyle="#e5eeff";c.font="12px system-ui";c.fillText((en?"MISSES ":"FEHLER ")+d.mistakes+"/"+d.maxMistakes,28,101);c.fillText((en?"STREAK ":"SERIE ")+d.combo,185,101);c.fillText((en?"NEXT COLOR":"FARBWECHSEL"),360,101);c.fillStyle="rgba(255,255,255,.12)";c.fillRect(360,110,230,4);c.fillStyle=colors[d.color];c.fillRect(360,110,230*clamp(d.colorTimer/d.colorInterval,0,1),4);
       c.strokeStyle="rgba(110,160,210,.16)";c.lineWidth=1;for(let x=45;x<W;x+=90){c.beginPath();c.moveTo(x,112);c.lineTo(x,H-22);c.stroke();}
       d.items.forEach(i=>{const g=c.createRadialGradient(i.x-i.r*.3,i.y-i.r*.35,2,i.x,i.y,i.r*1.35);g.addColorStop(0,"#ffffff");g.addColorStop(.2,colors[i.color]);g.addColorStop(1,"rgba(15,24,40,.35)");c.shadowColor=colors[i.color];c.shadowBlur=12;c.fillStyle=g;c.beginPath();c.arc(i.x,i.y,i.r,0,Math.PI*2);c.fill();c.shadowBlur=0;c.strokeStyle="rgba(255,255,255,.55)";c.lineWidth=1.5;c.beginPath();c.arc(i.x,i.y,i.r*.68,-2.4,-.7);c.stroke();});
       const basketY=420;c.shadowColor=colors[d.color];c.shadowBlur=16;c.fillStyle=colors[d.color];c.beginPath();c.moveTo(d.basket-48,basketY-10);c.lineTo(d.basket-38,basketY+18);c.lineTo(d.basket+38,basketY+18);c.lineTo(d.basket+48,basketY-10);c.closePath();c.fill();c.shadowBlur=0;c.strokeStyle="#eaf4ff";c.lineWidth=3;c.beginPath();c.moveTo(d.basket-54,basketY-12);c.lineTo(d.basket+54,basketY-12);c.stroke();
