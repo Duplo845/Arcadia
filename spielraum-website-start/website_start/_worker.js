@@ -307,7 +307,7 @@ async function handleAuth(request, env, diagnostic) {
     return json({ ok: true, scores });
   }
 
-  if (path === "/api/leaderboards" && request.method === "GET") {
+  if (path === "/api/leaderboards/batch" && request.method === "GET") {
     const requested = (url.searchParams.get("games") || "").split(",").filter(Boolean);
     const gameIds = [...new Set(requested)];
     if (!gameIds.length || gameIds.length > 4 ||
@@ -760,7 +760,7 @@ export default {
       }
     }
 
-    if (url.pathname.startsWith("/api/auth/") || url.pathname.startsWith("/api/leaderboards/")) {
+    if (url.pathname.startsWith("/api/auth/") || url.pathname.startsWith("/api/leaderboards/") || url.pathname === "/api/leaderboards/batch") {
       const diagnostic = { stage: "request_dispatch" };
       try {
         return await handleAuth(request, env, diagnostic);
