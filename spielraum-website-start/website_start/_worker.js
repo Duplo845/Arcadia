@@ -50,7 +50,22 @@ async function ensureSchema(db) {
           updated_at INTEGER NOT NULL,
           PRIMARY KEY (game_id, user_id)
         )`),
-        db.prepare("CREATE INDEX IF NOT EXISTS idx_game_scores_leaderboard ON game_scores(game_id, best_score DESC, updated_at ASC)")
+        db.prepare("CREATE INDEX IF NOT EXISTS idx_game_scores_leaderboard ON game_scores(game_id, best_score DESC, updated_at ASC)"),
+        db.prepare(`CREATE TABLE IF NOT EXISTS app_migrations (
+          migration_id TEXT PRIMARY KEY NOT NULL,
+          applied_at INTEGER NOT NULL
+        )`)
+      ]);
+
+      // Convert legacy Snake scores once from 10 points per apple to 1 point per apple.
+      // The update and marker insert run atomically, making this safe across Worker isolates.
+      await db.batch([
+        db.prepare(
+          "UPDATE game_scores SET best_score = CAST(best_score / 10 AS INTEGER) WHERE game_id = 'snake' AND NOT EXISTS (SELECT 1 FROM app_migrations WHERE migration_id = 'snake-score-unit-v1')"
+        ),
+        db.prepare(
+          "INSERT OR IGNORE INTO app_migrations (migration_id, applied_at) VALUES ('snake-score-unit-v1', ?1)"
+        ).bind(Math.floor(Date.now() / 1000))
       ]);
 
       // Add moderation columns to databases created before the admin panel existed.
