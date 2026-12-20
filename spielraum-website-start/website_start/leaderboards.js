@@ -73,27 +73,28 @@
   }
 
   async function fetchBoards(roots) {
-    const ids = roots.map(root => root.dataset.leaderboard);
-    const url = "/api/leaderboards/batch?games=" + encodeURIComponent(ids.join(","));
-    const response = await fetch(url, {
-      method: "GET",
-      credentials: "same-origin",
-      cache: "no-store",
-      headers: { "Accept": "application/json" }
-    });
-    const data = await response.json();
-    if (!response.ok || data.ok !== true || !data.leaderboards) {
-      throw new Error("LEADERBOARD_REQUEST_FAILED");
-    }
-    for (const root of roots) {
-      const entries = data.leaderboards[root.dataset.leaderboard];
-      if (!Array.isArray(entries)) throw new Error("LEADERBOARD_RESPONSE_INVALID");
-      renderEntries(root, entries);
-      setStatus(root, entries.length ? "" : label("empty"));
-      loadedAt.set(root, Date.now());
+    // The Worker accepts at most six categories per batch (Laser Logic uses all six).
+    for(let offset=0;offset<roots.length;offset+=6){
+      const group=roots.slice(offset,offset+6);
+      const ids=group.map(root=>root.dataset.leaderboard);
+      const url="/api/leaderboards/batch?games="+encodeURIComponent(ids.join(","));
+      const response=await fetch(url,{
+        method:"GET",
+        credentials:"same-origin",
+        cache:"no-store",
+        headers:{"Accept":"application/json"}
+      });
+      const data=await response.json();
+      if(!response.ok||data.ok!==true||!data.leaderboards)throw new Error("LEADERBOARD_REQUEST_FAILED");
+      for(const root of group){
+        const entries=data.leaderboards[root.dataset.leaderboard];
+        if(!Array.isArray(entries))throw new Error("LEADERBOARD_RESPONSE_INVALID");
+        renderEntries(root,entries);
+        setStatus(root,entries.length?"":label("empty"));
+        loadedAt.set(root,Date.now());
+      }
     }
   }
-
   async function load(root = document, options = {}) {
     const force = options.force === true;
     const roots = collectRoots(root);
