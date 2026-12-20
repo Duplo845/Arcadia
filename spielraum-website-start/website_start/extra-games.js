@@ -5,10 +5,10 @@
   const H = 460;
   const GAME_DEFS = [
     { id:"brick-breaker", name:"Brick Breaker", hint:"Bewege den Schläger mit Maus, Touch oder A/D. Leertaste startet.", hintEn:"Move the paddle with mouse, touch or A/D. Space starts.", category:"arcade" },
-    { id:"asteroid-drift", name:"Asteroid Drift", hint:"A/D drehen, W beschleunigt, Leertaste schießt.", hintEn:"A/D rotate, W thrusts, Space fires.", category:"arcade" },
-    { id:"space-defender", name:"Space Defender", hint:"Bewege dich mit A/D oder Pfeiltasten und schieße mit Leertaste.", hintEn:"Move with A/D or arrow keys and shoot with Space.", category:"arcade" },
+    { id:"asteroid-drift", name:"Asteroid Drift", hint:"A/D drehen, W beschleunigt, Leertaste schießt. Touch: links/rechts drehen, Mitte beschleunigt und schießt.", hintEn:"A/D rotate, W thrusts, Space fires. Touch: tap left/right to turn, center to thrust and fire.", category:"arcade" },
+    { id:"space-defender", name:"Space Defender", hint:"A/D oder Pfeiltasten bewegen, Leertaste schießt. Touch: Tippe auf deine gewünschte Position zum Bewegen und Schießen.", hintEn:"Move with A/D or arrows and shoot with Space. Touch: tap where you want to move and shoot.", category:"arcade" },
     { id:"cloud-hop", name:"Cloud Hop", hint:"Klicke, tippe oder drücke Leertaste, um zu fliegen.", hintEn:"Click, tap or press Space to flap.", category:"arcade" },
-    { id:"sky-climber", name:"Sky Climber", hint:"Mit A/D oder Pfeiltasten bewegen. Lande auf Plattformen.", hintEn:"Move with A/D or arrows. Land on platforms.", category:"arcade" },
+    { id:"sky-climber", name:"Sky Climber", hint:"Mit A/D oder Pfeiltasten bewegen. Touch: Tippe links oder rechts auf das Feld.", hintEn:"Move with A/D or arrows. Touch: tap the left or right side of the field.", category:"arcade" },
     { id:"memory-match", name:"Memory Match", hint:"Finde alle acht Paare mit möglichst wenigen Zügen.", hintEn:"Find all eight pairs in as few moves as possible.", category:"puzzle" },
     { id:"minesweeper", name:"Minesweeper", hint:"Klicke Felder auf. Rechtsklick setzt eine Markierung.", hintEn:"Reveal tiles. Right-click to place a flag.", category:"puzzle" },
     { id:"simon-sequence", name:"Simon Sequence", hint:"Merke dir die Farbreihenfolge und wiederhole sie mit 1–4.", hintEn:"Remember the color sequence and repeat it with 1–4.", category:"puzzle" },
@@ -16,7 +16,7 @@
     { id:"bubble-burst", name:"Bubble Burst", hint:"Lass in 30 Sekunden so viele Blasen wie möglich platzen.", hintEn:"Pop as many bubbles as possible in 30 seconds.", category:"arcade" },
     { id:"tower-stack", name:"Tower Stack", hint:"Klicke oder drücke Leertaste, um den beweglichen Block abzusetzen.", hintEn:"Click or press Space to drop the moving block.", category:"arcade" },
     { id:"neon-dash", name:"Neon Dash", hint:"Springe mit Leertaste, W oder Klick über Hindernisse.", hintEn:"Jump with Space, W or click to avoid obstacles.", category:"arcade" },
-    { id:"orbit-guard", name:"Orbit Guard", hint:"Weiche den roten Gefahren aus. A/D oder Pfeiltasten bewegen dich.", hintEn:"Avoid the red hazards. A/D or arrows move you.", category:"arcade" },
+    { id:"orbit-guard", name:"Orbit Guard", hint:"Weiche den roten Gefahren aus. A/D, Pfeiltasten oder links/rechts tippen.", hintEn:"Avoid the red hazards. Use A/D, arrows or tap left/right.", category:"arcade" },
     { id:"reaction-rush", name:"Reaction Rush", hint:"Warte auf GRÜN und klicke so schnell wie möglich. Nicht zu früh!", hintEn:"Wait for GREEN and click as fast as possible. Not too early!", category:"puzzle" },
     { id:"laser-logic", name:"Laser Logic", hint:"Schalte alle Lichter aus. Ein Klick ändert das Feld und seine Nachbarn.", hintEn:"Turn off every light. Each click toggles a tile and its neighbors.", category:"puzzle" }
   ];
@@ -76,8 +76,16 @@
       this.pauseButton = $("button","snake-action","Pause");
       this.restartButton = $("button","snake-action","Neu starten");
       this.soundButton = $("button","snake-action sound-toggle","Ton: An");
+      this.flagButton = $("button","snake-action","Markieren: Aus");
+      this.flagButton.type="button";
+      this.flagButton.hidden=def.id!=="minesweeper";
+      this.mineFlagMode=false;
       [this.startButton,this.pauseButton,this.restartButton,this.soundButton].forEach(b=>b.type="button");
-      controls.append(this.startButton,this.pauseButton,this.restartButton,this.soundButton);
+      controls.append(this.startButton,this.pauseButton,this.restartButton,this.soundButton,this.flagButton);
+      this.flagButton.addEventListener("click",()=>{
+        this.mineFlagMode=!this.mineFlagMode;
+        this.updateLanguage();
+      });
       this.hint = $("p","controls-hint",def.hint);
       this.shell.append(metrics,this.canvas,controls,this.hint);
 
@@ -125,6 +133,7 @@
       this.pauseButton.textContent="Pause";
       this.restartButton.textContent=en?"Restart":"Neu starten";
       this.soundButton.textContent=this.soundOn?(en?"Sound: On":"Ton: An"):(en?"Sound: Off":"Ton: Aus");
+      this.flagButton.textContent=this.mineFlagMode?(en?"Marking: On":"Markieren: An"):(en?"Marking: Off":"Markieren: Aus");
       this.setState(this.state);
       document.querySelectorAll("[data-extra-description-de]").forEach(node=>{
         node.textContent=en?node.dataset.extraDescriptionEn:node.dataset.extraDescriptionDe;
@@ -157,7 +166,7 @@
     reset() {
       if(this.raf) cancelAnimationFrame(this.raf);
       this.raf=0; this.time=0; this.lastFrame=0; this.finished=false;
-      this.keys.clear(); this.particles=[]; this.setScore(0); this.setState("ready");
+      this.keys.clear(); this.particles=[]; this.mineFlagMode=false; this.setScore(0); this.setState("ready");
       this.bestNode.textContent=this.best.toLocaleString("de-DE");
       this.startButton.textContent="Starten";
       this.pauseButton.textContent="Pause";
@@ -344,7 +353,7 @@
       if(this.id==="brick-breaker") this.data.paddle.x=clamp(p.x,60,W-60);
       else if(this.id==="cloud-hop") this.flap();
       else if(this.id==="memory-match") this.memoryPick(p);
-      else if(this.id==="minesweeper") this.minePick(p,e.button===2||e.shiftKey);
+      else if(this.id==="minesweeper") this.minePick(p,this.mineFlagMode||e.button===2||e.shiftKey);
       else if(this.id==="simon-sequence") this.simonPick(this.padAt(p));
       else if(this.id==="mole-mania") this.molePick(p);
       else if(this.id==="bubble-burst") this.bubblePick(p);
@@ -352,8 +361,15 @@
       else if(this.id==="neon-dash") this.jump();
       else if(this.id==="reaction-rush") this.reactionClick();
       else if(this.id==="laser-logic") this.laserPick(p);
-      else if(this.id==="space-defender") this.fireSpace();
-      else if(this.id==="asteroid-drift") this.fireAsteroid();
+      else if(this.id==="space-defender") {this.data.player.x=clamp(p.x,28,W-28);this.fireSpace();}
+      else if(this.id==="asteroid-drift") {
+        const ship=this.data.ship;
+        if(p.x<W/3)ship.a-=.65;
+        else if(p.x>W*2/3)ship.a+=.65;
+        else {ship.vx+=Math.cos(ship.a)*95;ship.vy+=Math.sin(ship.a)*95;}
+        this.fireAsteroid();
+      }
+      else if(this.id==="sky-climber") this.data.player.x=p.x;
       else if(this.id==="orbit-guard") this.data.angle=p.x<W/2?this.data.angle-.28:this.data.angle+.28;
     }
 
