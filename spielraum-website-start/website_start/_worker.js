@@ -293,6 +293,20 @@ async function handleAuth(request, env, diagnostic) {
     return json({ ok: false, message: "Ungültige Anfrage." }, 403);
   }
 
+  if (path === "/api/leaderboards/personal" && request.method === "GET") {
+    diagnostic.stage = "leaderboard_personal_authorize";
+    const user = await currentUser(request, db);
+    if (!user) return json({ ok: false, code: "login_required", message: "Bitte melde dich an." }, 401);
+
+    diagnostic.stage = "leaderboard_personal_fetch";
+    const result = await db.prepare(
+      "SELECT game_id, best_score FROM game_scores WHERE user_id = ?1"
+    ).bind(user.id).all();
+    const scores = {};
+    for (const entry of result.results || []) scores[entry.game_id] = Number(entry.best_score);
+    return json({ ok: true, scores });
+  }
+
   const leaderboardMatch = path.match(/^\/api\/leaderboards\/([a-z0-9][a-z0-9-]{0,39})$/);
   if (leaderboardMatch && request.method === "GET") {
     const gameId = leaderboardMatch[1];
