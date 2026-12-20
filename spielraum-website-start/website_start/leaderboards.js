@@ -73,7 +73,7 @@
 
   async function fetchBoards(roots) {
     const ids = roots.map(root => root.dataset.leaderboard);
-    const url = "/api/leaderboards?games=" + encodeURIComponent(ids.join(","));
+    const url = "/api/leaderboards/batch?games=" + encodeURIComponent(ids.join(","));
     const response = await fetch(url, {
       method: "GET",
       credentials: "same-origin",
