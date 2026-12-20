@@ -379,3 +379,100 @@ body.game-immersive {
   .play-section:fullscreen .snake-controls,
   .play-section:fullscreen .road-controls { margin-top: 9px; }
 }
+
+
+/* Local Arcadia accounts */
+.account-button {
+  margin-left: auto;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 8px 13px;
+  color: var(--text);
+  background: var(--panel);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-button:hover { border-color: var(--accent); }
+.language-button { margin-left: 0; }
+.account-dialog {
+  width: min(440px, calc(100% - 28px));
+  max-width: 440px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  color: var(--text);
+  background: var(--panel);
+  box-shadow: 0 24px 80px rgba(0,0,0,.55);
+}
+.account-dialog::backdrop { background: rgba(5,7,5,.76); backdrop-filter: blur(5px); }
+.account-panel { padding: 26px; }
+.account-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; }
+.account-heading .eyebrow { margin-bottom: 7px; }
+.account-heading h2 { font-size: 25px; }
+.account-close {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+  font-size: 22px;
+  line-height: 1;
+}
+.account-close:hover { color: var(--text); border-color: var(--accent); }
+.account-description { margin: 13px 0 22px; color: var(--muted); font-size: 13px; }
+.account-field { display: grid; gap: 7px; margin: 14px 0; color: var(--text); font-size: 12px; font-weight: 650; }
+.account-field input {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  outline: none;
+  padding: 12px 13px;
+  color: var(--text);
+  background: #10120f;
+  font-size: 14px;
+}
+.account-field input:focus { border-color: #83966d; }
+.account-hint, .account-local-note { color: var(--muted); font-size: 11px; line-height: 1.55; }
+.account-hint { margin: 10px 0 14px; }
+.account-notice { min-height: 18px; margin: 9px 0; color: #e6b18f; font-size: 12px; }
+.account-submit {
+  width: 100%;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  padding: 12px 16px;
+  color: var(--accent-ink);
+  background: var(--accent);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 800;
+}
+.account-submit:disabled { opacity: .6; cursor: wait; }
+.account-switch {
+  display: block;
+  width: 100%;
+  margin: 14px 0 0;
+  padding: 5px;
+  border: 0;
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+  font-size: 12px;
+}
+.account-switch:hover { color: var(--accent); }
+.account-profile-label { margin: 22px 0 4px; color: var(--muted); font-size: 12px; }
+.account-profile-name { margin: 0 0 16px; font-size: 24px; font-weight: 750; overflow-wrap: anywhere; }
+.account-local-note { margin: 22px 0 0; padding-top: 15px; border-top: 1px solid var(--line); }
+@media (max-width: 520px) {
+  .topbar { gap: 10px; }
+  .account-button { padding: 7px 10px; max-width: 120px; font-size: 11px; }
+  .language-button { padding: 7px 10px; }
+  .account-panel { padding: 21px; }
+}
