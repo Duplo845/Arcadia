@@ -230,7 +230,7 @@ async function handleAuth(request, env, diagnostic) {
     return json({ ok: false, message: "Ungültige Anfrage." }, 403);
   }
 
-  const leaderboardMatch = path.match(/^\\/api\\/leaderboards\\/([a-z0-9][a-z0-9-]{0,39})$/);
+  const leaderboardMatch = path.match(/^\/api\/leaderboards\/([a-z0-9][a-z0-9-]{0,39})$/);
   if (leaderboardMatch && request.method === "GET") {
     const gameId = leaderboardMatch[1];
     diagnostic.stage = "leaderboard_fetch";
