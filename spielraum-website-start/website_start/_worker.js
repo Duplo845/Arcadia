@@ -348,7 +348,7 @@ async function handleAuth(request, env, diagnostic) {
 
   if (path === "/api/auth/register" && request.method === "POST") {
     diagnostic.stage = "register_rate_limit";
-    if (!await rateLimit(db, request, "register", 8, 3600)) {
+    if (!await rateLimit(db, request, "register", 30, 3600)) {
       return json({ ok: false, message: "Zu viele Registrierungen von diesem Anschluss. Bitte später erneut versuchen." }, 429);
     }
     let body;
