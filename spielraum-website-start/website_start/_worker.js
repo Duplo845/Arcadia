@@ -48,6 +48,7 @@ async function ensureSchema(db) {
           user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
           best_score INTEGER NOT NULL CHECK(best_score >= 0),
           updated_at INTEGER NOT NULL,
+          hint_used INTEGER NOT NULL DEFAULT -1,
           PRIMARY KEY (game_id, user_id)
         )`),
         db.prepare("CREATE INDEX IF NOT EXISTS idx_game_scores_leaderboard ON game_scores(game_id, best_score DESC, updated_at ASC)"),
@@ -95,6 +96,19 @@ async function ensureSchema(db) {
           const refreshed = await db.prepare("PRAGMA table_info(users)").all();
           const nowPresent = new Set((refreshed.results || []).map(entry => entry.name));
           if (!nowPresent.has(column)) throw error;
+        }
+      }
+
+      // Existing Laser Logic records predate hint tracking, so keep their status unknown.
+      const scoreInfo = await db.prepare("PRAGMA table_info(game_scores)").all();
+      const scoreColumns = new Set((scoreInfo.results || []).map(column => column.name));
+      if (!scoreColumns.has("hint_used")) {
+        try {
+          await db.prepare("ALTER TABLE game_scores ADD COLUMN hint_used INTEGER NOT NULL DEFAULT -1").run();
+        } catch (error) {
+          const refreshed = await db.prepare("PRAGMA table_info(game_scores)").all();
+          const nowPresent = new Set((refreshed.results || []).map(entry => entry.name));
+          if (!nowPresent.has("hint_used")) throw error;
         }
       }
       schemaReady = true;
@@ -261,13 +275,14 @@ async function handleAuth(request, env, diagnostic) {
     const gameId = leaderboardMatch[1];
     diagnostic.stage = "leaderboard_fetch";
     const result = await db.prepare(
-      "SELECT users.username, game_scores.best_score, game_scores.updated_at FROM game_scores JOIN users ON users.id = game_scores.user_id WHERE game_scores.game_id = ?1 AND COALESCE(users.is_banned, 0) = 0 ORDER BY CASE WHEN game_scores.game_id = 'memory-match' THEN game_scores.best_score END ASC, CASE WHEN game_scores.game_id != 'memory-match' THEN game_scores.best_score END DESC, game_scores.updated_at ASC, users.username_norm ASC LIMIT 10"
+      "SELECT users.username, game_scores.best_score, game_scores.updated_at, game_scores.hint_used FROM game_scores JOIN users ON users.id = game_scores.user_id WHERE game_scores.game_id = ?1 AND COALESCE(users.is_banned, 0) = 0 ORDER BY CASE WHEN game_scores.game_id = 'memory-match' THEN game_scores.best_score END ASC, CASE WHEN game_scores.game_id != 'memory-match' THEN game_scores.best_score END DESC, game_scores.updated_at ASC, users.username_norm ASC LIMIT 10"
     ).bind(gameId).all();
     const entries = (result.results || []).map((entry, index) => ({
       rank: index + 1,
       username: entry.username,
       score: entry.best_score,
-      updatedAt: entry.updated_at
+      updatedAt: entry.updated_at,
+      hintUsed: gameId==="laser-logic"?(Number(entry.hint_used)===-1?null:Number(entry.hint_used)===1):null
     }));
     return json({ ok: true, gameId, entries });
   }
@@ -289,8 +304,10 @@ async function handleAuth(request, env, diagnostic) {
     }
     const gameId = typeof body.gameId === "string" ? body.gameId : "";
     const score = body.score;
+    const hintUsed = gameId==="laser-logic"?body.hintUsed:false;
     if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(gameId) ||
-        !Number.isSafeInteger(score) || score < 0 || score > 1000000000) {
+        !Number.isSafeInteger(score) || score < 0 || score > 1000000000 ||
+        (gameId==="laser-logic"&&typeof hintUsed!=="boolean")) {
       return json({ ok: false, message: "Ungültiger Highscore." }, 400);
     }
 
@@ -305,8 +322,8 @@ async function handleAuth(request, env, diagnostic) {
 
     diagnostic.stage = "leaderboard_submit_upsert";
     await db.prepare(
-      "INSERT INTO game_scores (game_id, user_id, best_score, updated_at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(game_id, user_id) DO UPDATE SET best_score = CASE WHEN (excluded.game_id = 'memory-match' AND excluded.best_score < game_scores.best_score) OR (excluded.game_id != 'memory-match' AND excluded.best_score > game_scores.best_score) THEN excluded.best_score ELSE game_scores.best_score END, updated_at = CASE WHEN (excluded.game_id = 'memory-match' AND excluded.best_score < game_scores.best_score) OR (excluded.game_id != 'memory-match' AND excluded.best_score > game_scores.best_score) THEN excluded.updated_at ELSE game_scores.updated_at END"
-    ).bind(gameId, user.id, score, now).run();
+      "INSERT INTO game_scores (game_id, user_id, best_score, updated_at, hint_used) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(game_id, user_id) DO UPDATE SET best_score = CASE WHEN (excluded.game_id = 'memory-match' AND excluded.best_score < game_scores.best_score) OR (excluded.game_id != 'memory-match' AND excluded.best_score > game_scores.best_score) THEN excluded.best_score ELSE game_scores.best_score END, updated_at = CASE WHEN (excluded.game_id = 'memory-match' AND excluded.best_score < game_scores.best_score) OR (excluded.game_id != 'memory-match' AND excluded.best_score > game_scores.best_score) THEN excluded.updated_at ELSE game_scores.updated_at END, hint_used = CASE WHEN (excluded.game_id = 'memory-match' AND excluded.best_score < game_scores.best_score) OR (excluded.game_id != 'memory-match' AND excluded.best_score > game_scores.best_score) THEN excluded.hint_used ELSE game_scores.hint_used END"
+    ).bind(gameId, user.id, score, now, hintUsed?1:0).run();
 
     diagnostic.stage = "leaderboard_submit_result";
     const personal = await db.prepare(
@@ -358,7 +375,7 @@ async function handleAuth(request, env, diagnostic) {
 
     diagnostic.stage = "admin_scores_list";
     const result = await db.prepare(
-      "SELECT game_scores.game_id, game_scores.user_id, users.username, game_scores.best_score, game_scores.updated_at FROM game_scores JOIN users ON users.id = game_scores.user_id ORDER BY game_scores.game_id ASC, CASE WHEN game_scores.game_id = 'memory-match' THEN game_scores.best_score END ASC, CASE WHEN game_scores.game_id != 'memory-match' THEN game_scores.best_score END DESC, users.username_norm ASC"
+      "SELECT game_scores.game_id, game_scores.user_id, users.username, game_scores.best_score, game_scores.updated_at, game_scores.hint_used FROM game_scores JOIN users ON users.id = game_scores.user_id ORDER BY game_scores.game_id ASC, CASE WHEN game_scores.game_id = 'memory-match' THEN game_scores.best_score END ASC, CASE WHEN game_scores.game_id != 'memory-match' THEN game_scores.best_score END DESC, users.username_norm ASC"
     ).all();
     return json({
       ok: true,
@@ -367,7 +384,8 @@ async function handleAuth(request, env, diagnostic) {
         userId: score.user_id,
         username: score.username,
         score: score.best_score,
-        updatedAt: score.updated_at
+        updatedAt: score.updated_at,
+        hintUsed: score.game_id==="laser-logic"?(Number(score.hint_used)===-1?null:Number(score.hint_used)===1):null
       }))
     });
   }
